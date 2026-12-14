@@ -3,7 +3,7 @@ import { h, icon, iconButton, goBack, openSheet, toast, haptic } from '../ui.js'
 import { getRecipe, markCooked } from '../store.js';
 import { isSection, sectionTitle } from '../ingredients.js';
 import { scaledIngredients } from '../sheets.js';
-import { notFound, stepWithTimers } from './recipe.js';
+import { notFound, stepWithTimers, ingredientItem } from './recipe.js';
 
 export async function cookView({ params: [id], query }) {
   const r = getRecipe(id);
@@ -83,9 +83,7 @@ export async function cookView({ params: [id], query }) {
     const lines = scaledIngredients(r, servings);
     openSheet({
       title: `Ingrédients${servings ? ` · ${servings} ${r.servingsUnit || 'pers.'}` : ''}`,
-      content: h('ul', { class: 'ing-list compact' }, lines.map((l) => (isSection(l)
-        ? h('li', { class: 'sec' }, sectionTitle(l))
-        : h('li', {}, l)))),
+      content: h('ul', { class: 'ing-list compact' }, lines.map((l) => ingredientItem(l))),
     });
   }
 

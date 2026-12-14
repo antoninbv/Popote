@@ -3,7 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   parseIngredient, scaleLine, formatQty, ingredientKey, mergeQuantities, aisleFor, isStaple, formatAmount,
+  splitComment, isNote,
 } from '../js/ingredients.js';
+import { PANTRY_CATALOG, allProducts } from '../js/pantry.js';
 import {
   parseDuration, findTimers, findSchemaRecipe, recipeFromSchema, recipeFromText, extractUrl,
 } from '../js/recipe-parse.js';
@@ -157,4 +159,27 @@ Cuire les pâtes dans l'eau bouillante salée, égoutter puis mélanger avec le 
   assert.deepEqual(loose.ingredients, ['200 g de pâtes', '2 c. à soupe de pesto']);
   assert.equal(loose.steps.length, 1);
   assert.equal(extractUrl('Regarde ça https://exemple.test/recette?id=3.'), 'https://exemple.test/recette?id=3');
+});
+
+test('commentaires d’ingrédients', () => {
+  const p = parseIngredient('1 rôti de porc // environ 1,2 kg');
+  assert.equal(p.qty, 1);
+  assert.equal(p.name, 'rôti de porc');
+  assert.equal(p.comment, 'environ 1,2 kg');
+  assert.equal(scaleLine('1 rôti de porc // environ 1,2 kg', 2), '2 rôti de porc // environ 1,2 kg');
+  assert.equal(scaleLine('200 g de farine // T55', 1), '200 g de farine // T55');
+  assert.deepEqual(splitComment('Voir https://exemple.test/a'), { text: 'Voir https://exemple.test/a', comment: '' });
+  assert.ok(isNote('// à acheter la veille'));
+  assert.equal(scaleLine('// à acheter la veille', 3), '// à acheter la veille');
+  assert.equal(parseIngredient('Sel // fin').name, 'Sel');
+});
+
+test('placard', () => {
+  assert.ok(!isStaple('pâte brisée', ['Pâtes']));
+  assert.ok(isStaple('pâtes', ['Pâtes']));
+  assert.ok(isStaple('1 œuf', ['Œufs']) || isStaple('œuf', ['Œufs']));
+  assert.ok(isStaple('Huile d’olive vierge extra', ['Huile d’olive']));
+  const n = PANTRY_CATALOG.reduce((a, [, items]) => a + items.length, 0);
+  assert.ok(n >= 180, `catalogue trop court : ${n}`);
+  assert.equal(allProducts(['Sel', 'Sauce maison']).length, allProducts().length + 1);
 });

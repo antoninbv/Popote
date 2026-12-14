@@ -4,6 +4,7 @@ import {
   allRecipes, DEFAULT_PROXIES, applyTheme,
 } from '../store.js';
 import { checkForUpdate, getAppVersion } from '../sw-client.js';
+import { openPantrySheet, pantryCount } from '../pantry-sheet.js';
 
 function bytes(n) {
   if (n == null) return '?';
@@ -97,13 +98,26 @@ export async function settingsView() {
       h('button', { class: 'btn', type: 'button', onclick: () => fileInput.click() }, icon('upload'), 'Restaurer / importer')),
     lastBackup, fileInput));
 
-  // --- Courses
-  const staples = h('textarea', { class: 'input', rows: 2 });
-  staples.value = s.staples;
-  staples.addEventListener('change', () => saveSettings({ staples: staples.value }));
+  // --- Courses : placard et magasins
+  const pantryLabel = h('span');
+  const renderPantryLabel = () => {
+    const n = pantryCount();
+    pantryLabel.textContent = `Mon placard · ${n} produit${n > 1 ? 's' : ''} toujours en stock`;
+  };
+  renderPantryLabel();
+  const storesInput = h('textarea', { class: 'input', rows: 4 });
+  storesInput.value = (s.stores || []).join('\n');
+  storesInput.addEventListener('change', async () => {
+    const list = [...new Set(storesInput.value.split(/[\n,]/).map((l) => l.trim()).filter(Boolean))];
+    await saveSettings({ stores: list });
+    toast('Magasins enregistrés.');
+  });
   el.append(group('Liste de courses',
-    h('label', { class: 'field' }, h('span', {}, 'Toujours en stock (décochés par défaut)'), staples,
-      h('small', { class: 'hint' }, 'Séparés par des virgules. Ex. : eau, sel, poivre, huile d’olive, sucre'))));
+    h('button', { class: 'btn block left', type: 'button', onclick: () => openPantrySheet({ onChange: renderPantryLabel }) },
+      icon('jar'), pantryLabel, icon('next')),
+    h('p', { class: 'hint' }, 'Les produits cochés dans le placard sont décochés d’office quand vous ajoutez une recette aux courses.'),
+    h('label', { class: 'field' }, h('span', {}, 'Mes magasins (un par ligne, dans l’ordre d’affichage)'), storesInput,
+      h('small', { class: 'hint' }, 'Dans la liste de courses, choisissez le magasin d’un article avec le crayon : il sera retenu. Renommer un magasin remet ses articles dans « Sans magasin précis ».'))));
 
   // --- Import web
   const proxies = h('textarea', { class: 'input mono', rows: 6, wrap: 'off' });

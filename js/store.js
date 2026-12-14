@@ -3,7 +3,7 @@ import { db, STORES } from './db.js';
 import { uid } from './ui.js';
 import { capitalize } from './text.js';
 import {
-  parseIngredient, ingredientKey, mergeQuantities, aisleFor, isSection, AISLES, UNITS,
+  parseIngredient, ingredientKey, mergeQuantities, aisleFor, isSection, isNote, AISLES, UNITS,
 } from './ingredients.js';
 import { findSchemaRecipe, recipeFromSchema } from './recipe-parse.js';
 
@@ -21,6 +21,9 @@ const DEFAULT_SETTINGS = {
   staples: 'eau, sel, poivre',
   proxies: DEFAULT_PROXIES,
   aisleMap: {},
+  // Magasins où faire certaines courses (liste modifiable dans les Réglages).
+  stores: ['Marché', 'Grand Frais', 'Intermarché'],
+  storeMap: {},
   lastBackup: null,
   defaultServings: 4,
 };
@@ -174,7 +177,7 @@ export async function addToShopping(lines) {
   let added = 0;
   let merged = 0;
   for (const { text, source } of lines) {
-    if (!text || isSection(text)) continue;
+    if (!text || isSection(text) || isNote(text)) continue;
     const p = parseIngredient(text);
     const name = (p.name || p.raw).trim();
     if (!name) continue;
@@ -189,6 +192,9 @@ export async function addToShopping(lines) {
         if (m) Object.assign(existing, m);
         else if (existing.qty == null) Object.assign(existing, { qty, unit: p.unit });
         if (source && !existing.sources.includes(source)) existing.sources.push(source);
+        if (p.comment && !(existing.note || '').includes(p.comment)) {
+          existing.note = existing.note ? `${existing.note} · ${p.comment}` : p.comment;
+        }
         changed.add(existing);
         merged += 1;
         continue;
@@ -201,6 +207,8 @@ export async function addToShopping(lines) {
       qty,
       unit: p.unit,
       aisle: guessAisle(name),
+      store: guessStore(name),
+      note: p.comment || '',
       checked: false,
       sources: source ? [source] : [],
       createdAt: Date.now() + added,
@@ -219,6 +227,20 @@ export async function updateShoppingItem(item) {
 
 export async function deleteShoppingItems(ids) {
   await db.delMany('shopping', ids);
+}
+
+/** Magasin habituel pour cet ingrédient (appris quand on en choisit un), sinon aucun. */
+export function guessStore(name) {
+  const s = settings.storeMap?.[ingredientKey(name)];
+  return s && (settings.stores || []).includes(s) ? s : null;
+}
+
+export async function rememberStore(name, store) {
+  const map = { ...(settings.storeMap || {}) };
+  const k = ingredientKey(name);
+  if (store) map[k] = store;
+  else delete map[k];
+  await saveSettings({ storeMap: map });
 }
 
 export async function rememberAisle(name, aisle) {

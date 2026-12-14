@@ -2,7 +2,9 @@
 import { h, icon, openSheet, openMenu, toast, navigate, plural } from './ui.js';
 import { importFromUrl } from './importer.js';
 import { recipeFromText, extractUrl } from './recipe-parse.js';
-import { scaleLine, isSection, isStaple, parseStaples, sectionTitle, parseIngredient } from './ingredients.js';
+import {
+  scaleLine, isSection, isStaple, parseStaples, sectionTitle, parseIngredient, isNote,
+} from './ingredients.js';
 import { setDraft, addToShopping, getSettings, savePlanEntry } from './store.js';
 
 /** Menu du bouton « + » */
@@ -106,14 +108,16 @@ export function openAddToShoppingSheet(groups, { title = 'Ajouter aux courses' }
   for (const g of groups) {
     if (groups.length > 1) content.append(h('h3', { class: 'pick-group' }, g.title));
     for (const line of g.lines) {
-      if (!line.trim()) continue;
+      if (!line.trim() || isNote(line)) continue;
       if (isSection(line)) {
         content.append(h('div', { class: 'pick-section' }, sectionTitle(line)));
         continue;
       }
-      const cb = h('input', { type: 'checkbox', checked: !isStaple(parseIngredient(line).name || line, staples) });
+      const p = parseIngredient(line);
+      const cb = h('input', { type: 'checkbox', checked: !isStaple(p.name || line, staples) });
       rows.push({ cb, text: line, source: g.title });
-      content.append(h('label', { class: 'pick' }, cb, h('span', {}, line)));
+      content.append(h('label', { class: 'pick' }, cb,
+        h('span', {}, p.raw, p.comment ? h('small', { class: 'ing-comment' }, p.comment) : null)));
     }
   }
   if (!rows.length) {
@@ -139,7 +143,7 @@ export function openAddToShoppingSheet(groups, { title = 'Ajouter aux courses' }
 
   const sheet = openSheet({
     title,
-    content: h('div', {}, h('p', { class: 'hint' }, 'Les basiques (réglables dans les Réglages) sont décochés.'), h('div', { class: 'row-end' }, toggle), content),
+    content: h('div', {}, h('p', { class: 'hint' }, 'Les produits de votre placard (Réglages → Mon placard) sont décochés.'), h('div', { class: 'row-end' }, toggle), content),
     actions: [
       h('button', {
         class: 'btn primary block', type: 'button',

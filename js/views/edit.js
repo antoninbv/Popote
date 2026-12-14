@@ -113,48 +113,63 @@ export async function editView({ params: [id], query }) {
   const prep = input(r.prepTime, { inputmode: 'numeric', placeholder: 'min' });
   const cook = input(r.cookTime, { inputmode: 'numeric', placeholder: 'min' });
   const rest = input(r.restTime, { inputmode: 'numeric', placeholder: 'min' });
-  const ingredients = area(r.ingredients.join('\n'), { rows: 8, placeholder: '200 g de farine\n3 œufs\n# Pour la sauce\n20 cl de crème' });
+  const ingredients = area(r.ingredients.join('\n'), { rows: 8, placeholder: '200 g de farine\n3 œufs\n1 rôti de porc // environ 1,2 kg\n# Pour la sauce\n20 cl de crème' });
   const steps = area(r.steps.join('\n'), { rows: 8, placeholder: 'Préchauffer le four à 180 °C.\nMélanger la farine et les œufs.\nCuire 25 min.' });
   const notes = area(r.notes, { rows: 3, placeholder: 'Astuces, variantes, avec quoi la servir…' });
   const source = input(r.source, { type: 'url', inputmode: 'url', placeholder: 'https://…' });
 
   // Mots-clés : puces + suggestions
   let tags = [...(r.tags || [])];
-  const tagInput = input('', { placeholder: 'Ajouter un mot-clé…', enterkeyhint: 'done' });
-  const tagBox = h('div', { class: 'tag-editor' });
+  // Le champ de saisie n'est jamais déplacé ni recréé : sur mobile, ça fermerait le clavier
+  // et ferait perdre la saisie en cours. Seules les puces et les suggestions sont redessinées.
+  const tagInput = input('', { placeholder: 'Nouveau mot-clé…', enterkeyhint: 'done', autocapitalize: 'sentences' });
+  const tagChips = h('div', { class: 'tag-chips' });
   const suggestions = h('div', { class: 'chips wrap' });
+  const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { addTag(tagInput.value); tagInput.focus(); } }, icon('plus'), 'Ajouter');
+  const tagBox = h('div', { class: 'tag-editor' }, tagChips, h('div', { class: 'tag-input-row' }, tagInput, addBtn));
   const addTag = (t) => {
-    const v = capitalize(t.trim().replace(/,$/, ''));
-    if (v && !tags.some((x) => searchKey(x) === searchKey(v))) tags.push(v);
+    const v = capitalize(String(t).trim().replace(/[,;]+$/, ''));
+    if (!v) return;
+    if (!tags.some((x) => searchKey(x) === searchKey(v))) tags.push(v);
     tagInput.value = '';
     dirty = true;
-    renderTags();
+    renderTagChips();
+    renderSuggestions();
   };
-  const renderTags = () => {
-    tagBox.replaceChildren(...tags.map((t) => h('span', { class: 'tag removable' }, t,
-      h('button', { type: 'button', 'aria-label': `Retirer ${t}`, onclick: () => { tags = tags.filter((x) => x !== t); dirty = true; renderTags(); } }, icon('x', 'xs')))), tagInput);
+  const renderTagChips = () => {
+    tagChips.replaceChildren(...tags.map((t) => h('span', { class: 'tag removable' }, t,
+      h('button', {
+        type: 'button', 'aria-label': `Retirer ${t}`,
+        onclick: () => { tags = tags.filter((x) => x !== t); dirty = true; renderTagChips(); renderSuggestions(); },
+      }, icon('x', 'xs')))));
+    tagChips.hidden = !tags.length;
+  };
+  const renderSuggestions = () => {
     const q = searchKey(tagInput.value);
     const pool = [...new Set([...allTags(), 'Entrée', 'Plat', 'Dessert', 'Apéritif', 'Soupe', 'Végétarien', 'Rapide', 'Facile', 'Batch cooking'])];
     suggestions.replaceChildren(...pool
-      .filter((t) => !tags.includes(t) && (!q || searchKey(t).includes(q)))
+      .filter((t) => !tags.some((x) => searchKey(x) === searchKey(t)) && (!q || searchKey(t).includes(q)))
       .slice(0, 12)
       .map((t) => h('button', { type: 'button', class: 'chip small', onclick: () => addTag(t) }, `+ ${t}`)));
   };
   tagInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ',') {
-      e.preventDefault();
-      if (tagInput.value.trim()) addTag(tagInput.value);
-    } else if (e.key === 'Backspace' && !tagInput.value && tags.length) {
-      tags.pop();
-      renderTags();
+    if (e.key === 'Enter') {
+      e.preventDefault(); // sinon « Entrée » enverrait le formulaire
+      addTag(tagInput.value);
     }
   });
   tagInput.addEventListener('input', () => {
-    if (tagInput.value.includes(',')) addTag(tagInput.value);
-    else renderTags();
+    // Une virgule tapée valide le mot-clé (pratique au clavier) ; le reste du temps on filtre les suggestions.
+    if (/[,;]/.test(tagInput.value)) {
+      const parts = tagInput.value.split(/[,;]/);
+      const last = parts.pop();
+      parts.forEach(addTag);
+      tagInput.value = last;
+    }
+    renderSuggestions();
   });
-  tagInput.addEventListener('blur', () => tagInput.value.trim() && addTag(tagInput.value));
-  renderTags();
+  renderTagChips();
+  renderSuggestions();
 
   // Note
   let rating = r.rating || 0;
@@ -170,7 +185,7 @@ export async function editView({ params: [id], query }) {
     field('Description', description),
     h('div', { class: 'row' }, field('Portions', servings), field('Unité', servingsUnit)),
     h('div', { class: 'row three' }, field('Préparation (min)', prep), field('Cuisson (min)', cook), field('Repos (min)', rest)),
-    field('Ingrédients', ingredients, 'Un ingrédient par ligne. Une ligne qui commence par # devient un sous-titre (ex. « # Pour la pâte »).'),
+    field('Ingrédients', ingredients, 'Un ingrédient par ligne. « # Pour la pâte » crée un sous-titre. « // » ajoute un commentaire : « 1 rôti de porc // environ 1,2 kg ». Une ligne qui commence par « // » est une remarque.'),
     field('Étapes', steps, 'Une étape par ligne. Les durées (« 10 min ») deviendront des minuteurs.'),
     h('div', { class: 'field' }, h('span', {}, 'Mots-clés'), tagBox, suggestions),
     h('div', { class: 'field' }, h('span', {}, 'Ma note'), stars),

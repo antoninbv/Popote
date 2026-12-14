@@ -85,15 +85,35 @@ export function sectionTitle(line) {
   return String(line).replace(/^\s*#+\s*/, '').trim();
 }
 
+// Commentaires : « 1 rôti de porc // environ 1,2 kg ». Le « // » d'une adresse (https://) n'est pas concerné.
+const COMMENT_RE = /\s*(?<!:)\/\/\s*(.*)$/;
+
+/** Une ligne qui commence par « // » est une remarque, pas un ingrédient. */
+export function isNote(line) {
+  return /^\s*\/\//.test(line);
+}
+export function noteText(line) {
+  return String(line).replace(/^\s*\/\/\s*/, '').trim();
+}
+
+/** « 1 rôti // environ 1,2 kg » → { text: '1 rôti', comment: 'environ 1,2 kg' } */
+export function splitComment(line) {
+  const s = String(line ?? '');
+  const m = s.match(COMMENT_RE);
+  if (!m || m.index === 0) return { text: s.trim(), comment: '' };
+  return { text: s.slice(0, m.index).trim(), comment: m[1].trim() };
+}
+
 /**
  * Analyse « 2 à 3 c. à soupe d'huile d'olive ».
  * Retourne { raw, qty, qtyMax, unit, name, rest } ; rest = texte après le(s) nombre(s),
  * pour réécrire la ligne en ne changeant que la quantité.
  */
 export function parseIngredient(raw) {
-  const line = String(raw ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+  const { text, comment } = splitComment(String(raw ?? '').normalize('NFC').replace(/\s+/g, ' '));
+  const line = text;
   const s = line.replace(/^[-–•*·▢□☐▪◦]\s*/, '');
-  const out = { raw: line, qty: null, qtyMax: null, unit: null, name: s, rest: s };
+  const out = { raw: line, qty: null, qtyMax: null, unit: null, name: s, rest: s, comment };
   if (!s) return out;
 
   let qty = null;
@@ -180,10 +200,10 @@ function decimal(n) {
 
 /** Réécrit une ligne d'ingrédient en multipliant sa quantité par `factor`. */
 export function scaleLine(line, factor) {
-  if (isSection(line)) return line;
+  if (isSection(line) || isNote(line)) return line;
   const p = parseIngredient(line);
-  if (p.qty == null || factor === 1) return p.raw.replace(/^[-–•*·▢□☐▪◦]\s*/, '');
-  return scaledParts(p, factor).join('');
+  const main = p.qty == null || factor === 1 ? p.raw.replace(/^[-–•*·▢□☐▪◦]\s*/, '') : scaledParts(p, factor).join('');
+  return p.comment ? `${main} // ${p.comment}` : main;
 }
 
 /** [quantité formatée, reste de la ligne] — utile pour mettre la quantité en gras. */
@@ -300,9 +320,12 @@ export function aisleFor(name) {
 /** Vrai si l'ingrédient fait partie des basiques « toujours en stock » (sel, poivre, eau…). */
 export function isStaple(name, staples) {
   const key = ingredientKey(name);
+  // Le début de nom se compare sans retirer les pluriels : « Pâtes » ne doit pas couvrir « pâte brisée ».
+  const plain = searchKey(name).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   return staples.some((s) => {
     const k = ingredientKey(s);
-    return k && (key === k || key.startsWith(`${k} `));
+    const p = searchKey(s).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return k && (key === k || plain.startsWith(`${p} `));
   });
 }
 

@@ -5,7 +5,9 @@ import {
   getRecipe, getImage, saveRecipe, deleteRecipe, markCooked, totalTime, setDraft,
 } from '../store.js';
 import { formatMinutes } from '../text.js';
-import { parseIngredient, scaledParts, isSection, sectionTitle } from '../ingredients.js';
+import {
+  parseIngredient, scaledParts, isSection, sectionTitle, isNote, noteText,
+} from '../ingredients.js';
 import { findTimers } from '../recipe-parse.js';
 import { startTimer } from '../timers.js';
 import { openAddToShoppingSheet, openPlanSheet, scaledIngredients } from '../sheets.js';
@@ -42,13 +44,38 @@ export function stepWithTimers(text, label) {
   return frag;
 }
 
+/** Contenu d'une ligne d'ingrédient : quantité en gras, texte, commentaire en petit dessous. */
+export function ingredientContent(line, factor = 1) {
+  const p = parseIngredient(line);
+  const [q, rest] = scaledParts(p, factor);
+  return h('span', { class: 'ing-text' },
+    q ? h('b', {}, q) : null,
+    q ? rest : p.raw.replace(/^[-–•*·]\s*/, ''),
+    p.comment ? h('small', { class: 'ing-comment' }, p.comment) : null);
+}
+
+/** <li> d'une liste d'ingrédients : sous-titre (#), remarque (//) ou ingrédient. */
+export function ingredientItem(line, factor = 1) {
+  if (isSection(line)) return h('li', { class: 'sec' }, sectionTitle(line));
+  if (isNote(line)) return h('li', { class: 'note' }, noteText(line));
+  return h('li', {}, ingredientContent(line, factor));
+}
+
+/** Ligne d'ingrédient en texte simple (partage) : le commentaire passe entre parenthèses. */
+function ingredientAsText(line) {
+  if (isSection(line)) return `\n${sectionTitle(line)}`;
+  if (isNote(line)) return `  (${noteText(line)})`;
+  const { raw, comment } = parseIngredient(line);
+  return `- ${raw}${comment ? ` (${comment})` : ''}`;
+}
+
 export function recipeAsText(r, servings) {
   const lines = [r.title, ''];
   if (r.servings) lines.push(`Pour ${servings || r.servings} ${r.servingsUnit || 'personnes'}`);
   const t = totalTime(r);
   if (t) lines.push(`Temps total : ${formatMinutes(t)}`);
   lines.push('', 'INGRÉDIENTS');
-  for (const l of scaledIngredients(r, servings)) lines.push(isSection(l) ? `\n${sectionTitle(l)}` : `- ${l}`);
+  for (const l of scaledIngredients(r, servings)) lines.push(ingredientAsText(l));
   lines.push('', 'PRÉPARATION');
   let n = 0;
   for (const s of r.steps) lines.push(isSection(s) ? `\n${sectionTitle(s)}` : `${(n += 1)}. ${s}`);
@@ -135,12 +162,10 @@ export async function recipeView({ params: [id] }) {
   const renderIngredients = () => {
     servingsLabel.textContent = servings ? `${servings} ${r.servingsUnit || (servings > 1 ? 'personnes' : 'personne')}` : '';
     ingList.replaceChildren(...r.ingredients.map((line, i) => {
-      if (isSection(line)) return h('li', { class: 'sec' }, sectionTitle(line));
-      const p = parseIngredient(line);
-      const [q, rest] = scaledParts(p, factor());
+      if (isSection(line) || isNote(line)) return ingredientItem(line);
       const li = h('li', { class: checked.has(i) ? 'done' : '' },
         h('span', { class: 'tick' }, icon('check')),
-        h('span', {}, q ? h('b', {}, q) : null, q ? rest : p.raw.replace(/^[-–•*·]\s*/, '')));
+        ingredientContent(line, factor()));
       li.addEventListener('click', () => {
         if (checked.has(i)) checked.delete(i);
         else checked.add(i);
