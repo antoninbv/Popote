@@ -1,0 +1,1 @@
+{ "type": "module", "private": true, "name": "popote", "scripts": { "test": "node --test tests/", "serve": "node tools/serve.mjs", "release": "node tools/release.mjs" } }

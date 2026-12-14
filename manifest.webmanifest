@@ -1,0 +1,27 @@
+{
+  "name": "Popote — mes recettes",
+  "short_name": "Popote",
+  "description": "Mon carnet de recettes personnel : import depuis le web, planning des repas, liste de courses.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "fr",
+  "background_color": "#FAF6F1",
+  "theme_color": "#C2502E",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": { "title": "title", "text": "text", "url": "url" }
+  },
+  "shortcuts": [
+    { "name": "Liste de courses", "short_name": "Courses", "url": "./#/shopping" },
+    { "name": "Planning des repas", "short_name": "Planning", "url": "./#/plan" }
+  ]
+}

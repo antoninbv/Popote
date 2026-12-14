@@ -1,0 +1,237 @@
+import { h, icon, iconButton, navigate, goBack, confirmDialog, toast, uid } from '../ui.js';
+import {
+  getRecipe, saveRecipe, takeDraft, setImage, allTags, getImage, requestPersistence,
+} from '../store.js';
+import { makeImageSet } from '../importer.js';
+import { capitalize, searchKey } from '../text.js';
+import { notFound } from './recipe.js';
+
+function linesOf(text) {
+  return text.split('\n').map((l) => l.trim()).filter(Boolean);
+}
+
+function numberOrNull(v) {
+  const n = parseFloat(String(v).replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+export async function editView({ params: [id], query }) {
+  const isNew = !id;
+  let r;
+  let draftNotice = null;
+  if (id) {
+    const existing = getRecipe(id);
+    if (!existing) return notFound();
+    r = structuredClone(existing);
+  } else {
+    const d = query.get('draft') ? takeDraft() : null;
+    r = { id: uid(), ingredients: [], steps: [], tags: [], ...(d || {}) };
+    if (d?.partial) draftNotice = 'La page ne contient pas de recette structurée : seuls le titre et la photo ont été récupérés. Complétez le reste à la main.';
+    else if (d) draftNotice = 'Recette importée : vérifiez-la, puis enregistrez.';
+  }
+
+  // Photo : { full, thumb } à enregistrer, 'remove' pour supprimer, null = inchangée.
+  let imageChange = r.imageData || null;
+  delete r.imageData;
+  let preview = imageChange?.thumb || r.thumb || r.imageUrl || null;
+  if (!isNew && !preview) preview = await getImage(r.id);
+  let dirty = !!imageChange || !!draftNotice;
+
+  const el = h('form', { class: 'edit', novalidate: true });
+  el.addEventListener('input', () => (dirty = true));
+  el.addEventListener('submit', (e) => {
+    e.preventDefault();
+    save();
+  });
+
+  const cancel = async () => {
+    if (dirty && !(await confirmDialog('Abandonner les modifications ?', { ok: 'Abandonner', danger: true }))) return;
+    dirty = false;
+    goBack(isNew ? '#/' : `#/recipe/${r.id}`);
+  };
+
+  el.append(h('header', { class: 'topbar' },
+    iconButton('x', 'Annuler', cancel),
+    h('h1', { class: 'small' }, isNew ? 'Nouvelle recette' : 'Modifier'),
+    h('button', { class: 'btn primary small', type: 'submit' }, 'Enregistrer')));
+
+  const body = h('div', { class: 'form-body' });
+  el.append(body);
+  if (draftNotice) body.append(h('p', { class: 'notice' }, draftNotice));
+
+  // --- Photo
+  const photo = h('div', { class: 'photo-field' });
+  const fileInput = h('input', { type: 'file', accept: 'image/*', hidden: true });
+  fileInput.addEventListener('change', async () => {
+    const f = fileInput.files?.[0];
+    if (!f) return;
+    try {
+      imageChange = await makeImageSet(f);
+      preview = imageChange.thumb;
+      dirty = true;
+      renderPhoto();
+    } catch {
+      toast('Impossible de lire cette image.');
+    }
+    fileInput.value = '';
+  });
+  const renderPhoto = () => {
+    photo.replaceChildren(
+      h('div', { class: `photo-preview${preview ? '' : ' empty'}`, style: preview ? { backgroundImage: `url("${preview}")` } : null, onclick: () => fileInput.click() },
+        preview ? null : h('span', {}, icon('camera'), 'Ajouter une photo')),
+      preview ? h('div', { class: 'photo-actions' },
+        h('button', { class: 'btn small', type: 'button', onclick: () => fileInput.click() }, icon('camera'), 'Changer'),
+        h('button', { class: 'btn small ghost', type: 'button', onclick: () => { imageChange = 'remove'; preview = null; dirty = true; renderPhoto(); } }, icon('trash'), 'Retirer')) : '',
+      fileInput);
+  };
+  renderPhoto();
+  body.append(photo);
+
+  // --- Champs
+  const field = (label, input, hint) => h('label', { class: 'field' }, h('span', {}, label), input, hint ? h('small', { class: 'hint' }, hint) : null);
+  const input = (value, attrs = {}) => {
+    const i = h('input', { class: 'input', type: 'text', ...attrs });
+    i.value = value ?? '';
+    return i;
+  };
+  const area = (value, attrs = {}) => {
+    const t = h('textarea', { class: 'input', ...attrs });
+    t.value = value ?? '';
+    const grow = () => {
+      t.style.height = 'auto';
+      t.style.height = `${Math.min(t.scrollHeight + 2, 900)}px`;
+    };
+    t.addEventListener('input', grow);
+    requestAnimationFrame(grow);
+    return t;
+  };
+
+  const title = input(r.title, { placeholder: 'Ex. : Lasagnes de mamie', required: true, enterkeyhint: 'next' });
+  const description = area(r.description, { rows: 2, placeholder: 'Une phrase pour la décrire (facultatif)' });
+  const servings = input(r.servings, { inputmode: 'numeric', placeholder: '4' });
+  const servingsUnit = input(r.servingsUnit, { placeholder: 'personnes' });
+  const prep = input(r.prepTime, { inputmode: 'numeric', placeholder: 'min' });
+  const cook = input(r.cookTime, { inputmode: 'numeric', placeholder: 'min' });
+  const rest = input(r.restTime, { inputmode: 'numeric', placeholder: 'min' });
+  const ingredients = area(r.ingredients.join('\n'), { rows: 8, placeholder: '200 g de farine\n3 œufs\n# Pour la sauce\n20 cl de crème' });
+  const steps = area(r.steps.join('\n'), { rows: 8, placeholder: 'Préchauffer le four à 180 °C.\nMélanger la farine et les œufs.\nCuire 25 min.' });
+  const notes = area(r.notes, { rows: 3, placeholder: 'Astuces, variantes, avec quoi la servir…' });
+  const source = input(r.source, { type: 'url', inputmode: 'url', placeholder: 'https://…' });
+
+  // Mots-clés : puces + suggestions
+  let tags = [...(r.tags || [])];
+  const tagInput = input('', { placeholder: 'Ajouter un mot-clé…', enterkeyhint: 'done' });
+  const tagBox = h('div', { class: 'tag-editor' });
+  const suggestions = h('div', { class: 'chips wrap' });
+  const addTag = (t) => {
+    const v = capitalize(t.trim().replace(/,$/, ''));
+    if (v && !tags.some((x) => searchKey(x) === searchKey(v))) tags.push(v);
+    tagInput.value = '';
+    dirty = true;
+    renderTags();
+  };
+  const renderTags = () => {
+    tagBox.replaceChildren(...tags.map((t) => h('span', { class: 'tag removable' }, t,
+      h('button', { type: 'button', 'aria-label': `Retirer ${t}`, onclick: () => { tags = tags.filter((x) => x !== t); dirty = true; renderTags(); } }, icon('x', 'xs')))), tagInput);
+    const q = searchKey(tagInput.value);
+    const pool = [...new Set([...allTags(), 'Entrée', 'Plat', 'Dessert', 'Apéritif', 'Soupe', 'Végétarien', 'Rapide', 'Facile', 'Batch cooking'])];
+    suggestions.replaceChildren(...pool
+      .filter((t) => !tags.includes(t) && (!q || searchKey(t).includes(q)))
+      .slice(0, 12)
+      .map((t) => h('button', { type: 'button', class: 'chip small', onclick: () => addTag(t) }, `+ ${t}`)));
+  };
+  tagInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault();
+      if (tagInput.value.trim()) addTag(tagInput.value);
+    } else if (e.key === 'Backspace' && !tagInput.value && tags.length) {
+      tags.pop();
+      renderTags();
+    }
+  });
+  tagInput.addEventListener('input', () => {
+    if (tagInput.value.includes(',')) addTag(tagInput.value);
+    else renderTags();
+  });
+  tagInput.addEventListener('blur', () => tagInput.value.trim() && addTag(tagInput.value));
+  renderTags();
+
+  // Note
+  let rating = r.rating || 0;
+  const stars = h('div', { class: 'stars' });
+  const renderStars = () => stars.replaceChildren(...[1, 2, 3, 4, 5].map((n) => h('button', {
+    type: 'button', class: n <= rating ? 'on' : '', 'aria-label': `${n} étoiles`,
+    onclick: () => { rating = rating === n ? 0 : n; dirty = true; renderStars(); },
+  }, icon('star'))));
+  renderStars();
+
+  body.append(
+    field('Titre', title),
+    field('Description', description),
+    h('div', { class: 'row' }, field('Portions', servings), field('Unité', servingsUnit)),
+    h('div', { class: 'row three' }, field('Préparation (min)', prep), field('Cuisson (min)', cook), field('Repos (min)', rest)),
+    field('Ingrédients', ingredients, 'Un ingrédient par ligne. Une ligne qui commence par # devient un sous-titre (ex. « # Pour la pâte »).'),
+    field('Étapes', steps, 'Une étape par ligne. Les durées (« 10 min ») deviendront des minuteurs.'),
+    h('div', { class: 'field' }, h('span', {}, 'Mots-clés'), tagBox, suggestions),
+    h('div', { class: 'field' }, h('span', {}, 'Ma note'), stars),
+    field('Notes personnelles', notes),
+    field('Source', source),
+    h('button', { class: 'btn primary block', type: 'submit' }, icon('check'), 'Enregistrer la recette'),
+  );
+
+  async function save() {
+    const t = title.value.trim();
+    if (!t) {
+      title.focus();
+      toast('Donnez un titre à la recette.');
+      return;
+    }
+    if (tagInput.value.trim()) addTag(tagInput.value);
+    const rec = {
+      ...r,
+      title: t,
+      description: description.value.trim(),
+      servings: numberOrNull(servings.value) ? Math.round(numberOrNull(servings.value)) : null,
+      servingsUnit: servingsUnit.value.trim(),
+      prepTime: numberOrNull(prep.value),
+      cookTime: numberOrNull(cook.value),
+      restTime: numberOrNull(rest.value),
+      ingredients: linesOf(ingredients.value),
+      steps: linesOf(steps.value),
+      tags,
+      notes: notes.value.trim(),
+      source: source.value.trim(),
+      rating,
+    };
+    // Le temps total importé n'a plus de sens si on renseigne le détail.
+    if (rec.prepTime || rec.cookTime || rec.restTime) rec.totalTime = null;
+    if (imageChange === 'remove') {
+      rec.thumb = null;
+      rec.imageUrl = null;
+      await setImage(rec.id, null);
+    } else if (imageChange) {
+      rec.thumb = imageChange.thumb;
+      rec.imageUrl = null;
+      await setImage(rec.id, imageChange.full);
+    }
+    delete rec.partial;
+    await saveRecipe(rec);
+    dirty = false;
+    if (isNew) requestPersistence();
+    toast(isNew ? 'Recette ajoutée !' : 'Modifications enregistrées.');
+    // Modification : on revient à la fiche (déjà dans l'historique). Création : on remplace le formulaire par la fiche.
+    if (isNew) navigate(`#/recipe/${rec.id}`, { replace: true });
+    else goBack(`#/recipe/${rec.id}`);
+  }
+
+  // Protection contre la perte de saisie (fermeture de l'onglet).
+  const beforeUnload = (e) => {
+    if (dirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  };
+  window.addEventListener('beforeunload', beforeUnload);
+
+  return { el, cleanup: () => window.removeEventListener('beforeunload', beforeUnload) };
+}
