@@ -4,7 +4,7 @@ import {
 import {
   getRecipe, getImage, saveRecipe, deleteRecipe, markCooked, totalTime, setDraft,
 } from '../store.js';
-import { formatMinutes } from '../text.js';
+import { formatMinutes, formatServings } from '../text.js';
 import {
   parseIngredient, scaledParts, isSection, sectionTitle, isNote, noteText,
 } from '../ingredients.js';
@@ -71,7 +71,7 @@ function ingredientAsText(line) {
 
 export function recipeAsText(r, servings) {
   const lines = [r.title, ''];
-  if (r.servings) lines.push(`Pour ${servings || r.servings} ${r.servingsUnit || 'personnes'}`);
+  if (r.servings) lines.push(`Pour ${formatServings(servings || r.servings, r.servingsUnit)}`);
   const t = totalTime(r);
   if (t) lines.push(`Temps total : ${formatMinutes(t)}`);
   lines.push('', 'INGRÉDIENTS');
@@ -160,7 +160,7 @@ export async function recipeView({ params: [id] }) {
   const servingsLabel = h('b');
   const factor = () => (r.servings && servings ? servings / r.servings : 1);
   const renderIngredients = () => {
-    servingsLabel.textContent = servings ? `${servings} ${r.servingsUnit || (servings > 1 ? 'personnes' : 'personne')}` : '';
+    servingsLabel.textContent = servings ? formatServings(servings, r.servingsUnit) : '';
     ingList.replaceChildren(...r.ingredients.map((line, i) => {
       if (isSection(line) || isNote(line)) return ingredientItem(line);
       const li = h('li', { class: checked.has(i) ? 'done' : '' },

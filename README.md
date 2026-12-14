@@ -17,7 +17,8 @@ compte développeur, pas de serveur à maintenir.
 | **Minuteurs** | Les durées des étapes (« cuire 20 min ») sont cliquables et lancent un minuteur, qui sonne et vibre et reste visible sur tous les écrans. |
 | **Liste de courses** | Ajout depuis une recette ou toute la semaine planifiée. Les quantités identiques sont additionnées (500 g + 1 kg = 1,5 kg), les articles sont rangés par rayon (le rayon corrigé à la main est retenu), les basiques (sel, poivre…) sont décochés, et la liste se partage par SMS ou WhatsApp. |
 | **Magasins** | Chaque article peut être rattaché à un magasin (Marché, Grand Frais, Intermarché… liste modifiable dans les Réglages). La liste est découpée par magasin puis par rayon, et un filtre n'affiche que le magasin où l'on se trouve (avec les articles « sans magasin précis »). Le magasin choisi pour un produit est retenu. |
-| **Mon placard** | Catalogue d'environ 200 produits courants à cocher « toujours en stock » (décochés d'office quand on ajoute une recette aux courses), produits perso, ajout rapide d'un produit à la liste. Ces produits sont aussi proposés quand on tape un article. |
+| **Produits toujours en stock** | Quand on ajoute une recette aux courses, une liste par défaut d'environ 90 produits de placard (sel, poivre, huiles, vinaigres, épices, bouillons, farine, sucre, levure…) est décochée d'office. Ajouts perso possibles dans les Réglages. Le frais (beurre, œufs, lait, crème) reste coché. |
+| **Mots-clés** | Écran dédié (Réglages ou « Gérer » sur l'accueil) : créer, renommer, fusionner, supprimer un mot-clé dans toutes les recettes d'un coup. |
 | **Planning des repas** | Semaine par semaine, midi / soir, recettes ou repas libres (« restes », « resto »). |
 | **Recherche et tri** | Par titre, ingrédient ou mot-clé ; favoris, mots-clés, tri (récentes, notées, plus cuisinées, rapides, « pas faites depuis longtemps »), bouton « au hasard ». |
 | **Historique** | « J'ai cuisiné cette recette » : compteur et date de dernière fois. |
@@ -53,8 +54,7 @@ js/sheets.js             fenêtres partagées (import, ajout aux courses, planif
 js/store.js              données : recettes, courses, planning, réglages, sauvegarde
 js/db.js                 accès IndexedDB
 js/ingredients.js        analyse des ingrédients, commentaires //, portions, fusion des quantités, rayons
-js/pantry.js             catalogue des produits du placard
-js/pantry-sheet.js       fenêtre « Mon placard »
+js/pantry.js             produits toujours en stock par défaut, suggestions de saisie
 js/recipe-parse.js       import schema.org, texte libre, durées, détection des minuteurs
 js/importer.js           récupération d'une page web via les relais, compression des photos
 js/timers.js             minuteurs

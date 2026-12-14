@@ -369,6 +369,11 @@ body.no-tabbar .tabbar { display: none; }
 }
 .input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
 textarea.input { resize: vertical; line-height: 1.55; min-height: 52px; }
+select.input {
+  appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: right 18px center, right 13px center; background-size: 5px 5px; background-repeat: no-repeat;
+}
 .input.mono { font: 13px/1.5 ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .hint { display: block; margin: 6px 0 0; color: var(--muted); font-size: 12.5px; }
 .hint.error { color: var(--danger); }
@@ -421,14 +426,11 @@ textarea.input { resize: vertical; line-height: 1.55; min-height: 52px; }
 }
 .chip.active .chip-count { background: var(--bg); color: var(--text); }
 
-/* Placard */
-.sticky-search { position: sticky; top: -6px; z-index: 1; padding: 6px 0; background: var(--surface); }
-.pantry-row { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border); }
-.pantry-row label { flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 2px; }
-.pantry-row input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
-.pantry-row .icon-btn { color: var(--muted); }
-.btn.left { justify-content: flex-start; text-align: left; }
-.btn.left > span:nth-child(2) { flex: 1; }
+/* Liste des produits toujours en stock */
+.ghost-chip { border-style: dashed; color: var(--muted); text-decoration: none; }
+.tag-row { cursor: default; gap: 2px; }
+.tags-view .items { margin-top: 4px; }
+.staples-list summary { color: var(--accent); font-weight: 600; cursor: pointer; }
 
 /* ---------- Feuilles / dialogues ---------- */
 .overlay {

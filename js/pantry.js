@@ -1,8 +1,42 @@
-// Catalogue de produits courants du placard / frigo.
-// Sert à cocher ce qu'on a « toujours en stock » (décoché d'office quand on ajoute une recette aux courses)
-// et à proposer des suggestions quand on tape un article dans la liste de courses.
+// Produits courants : suggestions de saisie dans la liste de courses, et liste des produits
+// qu'on a généralement chez soi (décochés d'office quand on ajoute une recette aux courses).
 import { searchKey } from './text.js';
 import { parseStaples } from './ingredients.js';
+
+/**
+ * Produits de placard qu'on a presque toujours chez soi. Un mot couvre ses variantes :
+ * « huile » couvre « huile d'olive », « sucre » couvre « sucre roux », etc.
+ * Volontairement absents : le frais (beurre, œufs, lait, crème), les féculents et le chocolat,
+ * qu'on utilise en grande quantité et qu'il vaut mieux vérifier.
+ */
+export const DEFAULT_STAPLES = [
+  // Base
+  'eau', 'glaçons', 'sel', 'gros sel', 'fleur de sel', 'poivre', 'ail', 'ail en poudre',
+  // Huiles, vinaigres, condiments
+  'huile', 'vinaigre', 'moutarde', 'ketchup', 'mayonnaise', 'sauce soja', 'sauce worcestershire', 'tabasco',
+  'nuoc mam', 'nuoc-mâm', 'sauce piquante', 'concentré de tomate', 'cornichons', 'câpres',
+  // Bouillons
+  'bouillon', 'cube de bouillon', 'fond de veau', 'fond de volaille', 'fumet de poisson',
+  // Épices et aromates secs
+  'épices', 'cumin', 'curry', 'paprika', 'curcuma', 'cannelle', 'muscade', 'noix de muscade', 'gingembre moulu',
+  'gingembre en poudre', "piment d'espelette", 'piment de cayenne', 'piment en poudre', 'ras el hanout',
+  'quatre-épices', 'quatre épices', 'clou de girofle', 'clous de girofle', 'badiane', 'anis étoilé', 'cardamome',
+  'coriandre moulue', 'graines de cumin', 'graines de coriandre', 'graines de fenouil', 'graines de sésame',
+  'mélange 5 baies', 'baies roses', 'herbes de provence', 'thym', 'laurier', 'feuille de laurier', 'origan',
+  'romarin', 'sarriette', 'bouquet garni', 'fines herbes séchées',
+  // Pâtisserie
+  'farine', 'maïzena', 'fécule de maïs', 'fécule de pomme de terre', 'sucre', 'cassonade', 'vergeoise',
+  'levure', 'bicarbonate', 'extrait de vanille', 'arôme vanille', 'vanille liquide', 'cacao en poudre',
+  'cacao non sucré', "eau de fleur d'oranger", "fleur d'oranger", 'gélatine', 'agar-agar', 'miel',
+  "sirop d'érable", 'sirop d’agave', 'chapelure', 'amidon',
+  // Divers
+  'café', 'thé', 'papier cuisson', 'papier sulfurisé', 'film alimentaire', 'papier aluminium',
+];
+
+/** Liste complète des produits « toujours en stock » : la liste par défaut + les ajouts perso. */
+export function stapleList(extraText = '') {
+  return [...DEFAULT_STAPLES, ...parseStaples(extraText)];
+}
 
 export const PANTRY_CATALOG = [
   ['Huiles, vinaigres & condiments', [
@@ -68,9 +102,4 @@ export function allProducts(custom = []) {
     out.push(p);
   }
   return out;
-}
-
-/** Ensemble (clés de recherche) des produits cochés « toujours en stock ». */
-export function stockSet(staplesText) {
-  return new Set(parseStaples(staplesText).map(searchKey));
 }

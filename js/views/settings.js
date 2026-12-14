@@ -1,10 +1,10 @@
 import { h, icon, toast, confirmDialog, openSheet, formatDate, refresh } from '../ui.js';
 import {
   getSettings, saveSettings, exportData, importData, wipeAll, storageInfo, requestPersistence,
-  allRecipes, DEFAULT_PROXIES, applyTheme,
+  allRecipes, DEFAULT_PROXIES, applyTheme, knownTags,
 } from '../store.js';
 import { checkForUpdate, getAppVersion } from '../sw-client.js';
-import { openPantrySheet, pantryCount } from '../pantry-sheet.js';
+import { DEFAULT_STAPLES } from '../pantry.js';
 
 function bytes(n) {
   if (n == null) return '?';
@@ -99,12 +99,9 @@ export async function settingsView() {
     lastBackup, fileInput));
 
   // --- Courses : placard et magasins
-  const pantryLabel = h('span');
-  const renderPantryLabel = () => {
-    const n = pantryCount();
-    pantryLabel.textContent = `Mon placard · ${n} produit${n > 1 ? 's' : ''} toujours en stock`;
-  };
-  renderPantryLabel();
+  const extras = h('textarea', { class: 'input', rows: 2, placeholder: 'Ex. : sauce sriracha, pâte de curry' });
+  extras.value = s.staples;
+  extras.addEventListener('change', () => saveSettings({ staples: extras.value }));
   const storesInput = h('textarea', { class: 'input', rows: 4 });
   storesInput.value = (s.stores || []).join('\n');
   storesInput.addEventListener('change', async () => {
@@ -113,11 +110,17 @@ export async function settingsView() {
     toast('Magasins enregistrés.');
   });
   el.append(group('Liste de courses',
-    h('button', { class: 'btn block left', type: 'button', onclick: () => openPantrySheet({ onChange: renderPantryLabel }) },
-      icon('jar'), pantryLabel, icon('next')),
-    h('p', { class: 'hint' }, 'Les produits cochés dans le placard sont décochés d’office quand vous ajoutez une recette aux courses.'),
+    h('p', {}, `Quand vous ajoutez une recette aux courses, les produits qu’on a généralement chez soi sont décochés d’office (${DEFAULT_STAPLES.length} produits : sel, poivre, huiles, vinaigres, épices, farine, sucre…).`),
+    h('details', { class: 'staples-list' }, h('summary', {}, 'Voir la liste'), h('p', { class: 'hint' }, DEFAULT_STAPLES.join(', '))),
+    h('label', { class: 'field' }, h('span', {}, 'Ajouts perso (facultatif)'), extras,
+      h('small', { class: 'hint' }, 'D’autres produits que vous avez toujours, séparés par des virgules.')),
     h('label', { class: 'field' }, h('span', {}, 'Mes magasins (un par ligne, dans l’ordre d’affichage)'), storesInput,
       h('small', { class: 'hint' }, 'Dans la liste de courses, choisissez le magasin d’un article avec le crayon : il sera retenu. Renommer un magasin remet ses articles dans « Sans magasin précis ».'))));
+
+  // --- Mots-clés
+  el.append(group('Mots-clés',
+    h('a', { class: 'btn block', href: '#/tags' }, icon('edit'), `Gérer mes mots-clés (${knownTags().length})`),
+    h('p', { class: 'hint' }, 'Créer, renommer, fusionner ou supprimer des mots-clés, pour toutes les recettes à la fois.')));
 
   // --- Import web
   const proxies = h('textarea', { class: 'input mono', rows: 6, wrap: 'off' });

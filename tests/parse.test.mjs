@@ -5,11 +5,11 @@ import {
   parseIngredient, scaleLine, formatQty, ingredientKey, mergeQuantities, aisleFor, isStaple, formatAmount,
   splitComment, isNote,
 } from '../js/ingredients.js';
-import { PANTRY_CATALOG, allProducts } from '../js/pantry.js';
+import { allProducts, stapleList, DEFAULT_STAPLES } from '../js/pantry.js';
 import {
   parseDuration, findTimers, findSchemaRecipe, recipeFromSchema, recipeFromText, extractUrl,
 } from '../js/recipe-parse.js';
-import { cleanText, formatMinutes } from '../js/text.js';
+import { cleanText, formatMinutes, formatServings, normalizeServingsUnit } from '../js/text.js';
 
 test('analyse des ingrédients', () => {
   const cases = [
@@ -174,12 +174,31 @@ test('commentaires d’ingrédients', () => {
   assert.equal(parseIngredient('Sel // fin').name, 'Sel');
 });
 
-test('placard', () => {
+test('produits toujours en stock', () => {
+  const st = stapleList('sauce sriracha');
+  // Même appel que l'appli : on teste le nom extrait de la ligne d'ingrédient.
+  const staple = (line) => isStaple(parseIngredient(line).name || line, st);
+  for (const line of ["2 c. à soupe d'huile d'olive", 'Sel et poivre', '50 g de sucre roux', '1 sachet de levure chimique',
+    '2 gousses d’ail', 'Thym frais', '250 g de farine T55', 'Herbes de Provence', '1 cube de bouillon de volaille',
+    'Noix de muscade', 'Sauce sriracha', '10 cl d’eau tiède', '1 pincée de sel']) {
+    assert.ok(staple(line), line);
+  }
+  for (const line of ['20 g de beurre', '3 œufs', '20 cl de crème liquide', '1 pâte brisée', '100 g de chocolat noir',
+    '1 kg de pommes de terre', '1 oignon', '50 cl de lait']) {
+    assert.ok(!staple(line), line);
+  }
   assert.ok(!isStaple('pâte brisée', ['Pâtes']));
-  assert.ok(isStaple('pâtes', ['Pâtes']));
-  assert.ok(isStaple('1 œuf', ['Œufs']) || isStaple('œuf', ['Œufs']));
-  assert.ok(isStaple('Huile d’olive vierge extra', ['Huile d’olive']));
-  const n = PANTRY_CATALOG.reduce((a, [, items]) => a + items.length, 0);
-  assert.ok(n >= 180, `catalogue trop court : ${n}`);
-  assert.equal(allProducts(['Sel', 'Sauce maison']).length, allProducts().length + 1);
+  assert.ok(DEFAULT_STAPLES.length >= 80);
+  assert.ok(allProducts().length >= 180);
+});
+
+test('unités de portions', () => {
+  assert.equal(normalizeServingsUnit('Servings'), 'personnes');
+  assert.equal(normalizeServingsUnit('pers.'), 'personnes');
+  assert.equal(normalizeServingsUnit('Part'), 'parts');
+  assert.equal(normalizeServingsUnit('crêpes'), 'crêpes');
+  assert.equal(normalizeServingsUnit(''), '');
+  assert.equal(formatServings(4, ''), '4 personnes');
+  assert.equal(formatServings(1, 'parts'), '1 part');
+  assert.equal(formatServings(12, 'crêpes'), '12 crêpes');
 });

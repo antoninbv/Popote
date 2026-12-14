@@ -60,3 +60,32 @@ export function formatMinutes(min) {
   const r = m % 60;
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`;
 }
+
+// ---------------------------------------------------------------------------
+// Unité des portions (« 4 personnes », « 6 parts », « 12 pièces »…)
+
+export const SERVING_UNITS = ['personnes', 'parts', 'pièces', 'pots', 'verres'];
+const UNIT_ALIASES = {
+  personnes: ['personnes', 'personne', 'pers', 'pers.', 'people', 'persons', 'servings', 'serving', 'serves', 'portions', 'portion', 'couverts', 'convives'],
+  parts: ['parts', 'part', 'slices', 'slice', 'tranches'],
+  pièces: ['pieces', 'piece', 'pcs', 'pc', 'unites', 'unite', 'units', 'pieces environ'],
+  pots: ['pots', 'pot', 'bocaux', 'bocal', 'jars', 'jar'],
+  verres: ['verres', 'verre', 'glasses', 'glass', 'cocktails'],
+};
+const SINGULAR = { personnes: 'personne', parts: 'part', pièces: 'pièce', pots: 'pot', verres: 'verre' };
+
+/** Ramène « Servings », « pers. », « part »… à une unité de la liste ; sinon garde le texte tel quel. */
+export function normalizeServingsUnit(unit) {
+  const f = fold(unit).trim();
+  if (!f) return '';
+  for (const [u, aliases] of Object.entries(UNIT_ALIASES)) if (aliases.includes(f)) return u;
+  return String(unit).trim();
+}
+
+/** « 4 personnes », « 1 part », « 12 crêpes ». Sans unité : personnes. */
+export function formatServings(n, unit) {
+  const u = normalizeServingsUnit(unit) || 'personnes';
+  if (n == null) return u;
+  if (n <= 1) return `${n} ${SINGULAR[u] || (u.length > 3 ? u.replace(/s$/, '') : u)}`;
+  return `${n} ${u}`;
+}

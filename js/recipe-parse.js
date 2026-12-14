@@ -1,6 +1,6 @@
 // Extraction de recettes : données schema.org (JSON-LD) des sites de cuisine,
 // texte libre collé, durées et minuteurs. Aucune dépendance au navigateur.
-import { fold, cleanText, capitalize } from './text.js';
+import { fold, cleanText, capitalize, normalizeServingsUnit } from './text.js';
 import { parseIngredient } from './ingredients.js';
 
 // ---------------------------------------------------------------------------
@@ -154,7 +154,7 @@ function mapYield(y) {
     const m = v.match(/\d+/);
     if (m) {
       const unit = v.replace(/^.*?\d+\s*/, '').replace(/^(?:x|×)\s*/i, '').trim();
-      return { servings: +m[0], servingsUnit: unit && unit.length < 25 ? unit : '' };
+      return { servings: +m[0], servingsUnit: unit && unit.length < 25 ? normalizeServingsUnit(unit) : '' };
     }
   }
   return { servings: null, servingsUnit: '' };
@@ -273,7 +273,7 @@ function readMeta(line, meta) {
   if (serv) {
     meta.servings = +serv[1];
     const u = serv[2] && !/^pour$/.test(serv[2]) ? serv[2] : '';
-    meta.servingsUnit = u.startsWith('pers') ? 'personnes' : u;
+    meta.servingsUnit = normalizeServingsUnit(u.startsWith('pers') ? 'personnes' : u);
     hit = true;
   }
   const prep = t.match(/(?:preparation|prep)\s*:?\s*(.+)$/);

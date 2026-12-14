@@ -61,7 +61,12 @@ export function recipeCard(r) {
         r.rating ? h('span', { class: 'stars-mini' }, '★'.repeat(r.rating)) : null)));
 }
 
-export async function homeView() {
+export async function homeView({ query } = {}) {
+  if (query?.get('tag')) {
+    state.tag = query.get('tag');
+    state.fav = false;
+    state.q = '';
+  }
   const total = allRecipes().length;
   const el = h('div', { class: 'home' });
 
@@ -108,6 +113,7 @@ export async function homeView() {
       h('button', { type: 'button', class: `chip${!state.tag && !state.fav ? ' active' : ''}`, onclick: () => { state.tag = null; state.fav = false; update(); } }, 'Toutes'),
       h('button', { type: 'button', class: `chip${state.fav ? ' active' : ''}`, onclick: () => { state.fav = !state.fav; update(); } }, icon('heart', 'xs'), 'Favoris'),
       ...tags.map((t) => h('button', { type: 'button', class: `chip${state.tag === t ? ' active' : ''}`, onclick: () => { state.tag = state.tag === t ? null : t; update(); } }, t)),
+      h('a', { class: 'chip ghost-chip', href: '#/tags' }, icon('edit', 'xs'), 'Gérer'),
     );
   }
 

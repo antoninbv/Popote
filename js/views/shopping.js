@@ -29,7 +29,7 @@ export async function shoppingView() {
 
   // Saisie avec suggestions (catalogue du placard + produits perso).
   const datalist = h('datalist', { id: 'shop-suggestions' },
-    allProducts(getSettings().customProducts || []).map((p) => h('option', { value: p })));
+    allProducts().map((p) => h('option', { value: p })));
   const input = h('input', {
     type: 'text', placeholder: 'Ajouter un article (ex. 6 œufs)', enterkeyhint: 'done',
     'aria-label': 'Nouvel article', list: 'shop-suggestions', autocomplete: 'off',

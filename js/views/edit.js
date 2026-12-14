@@ -1,9 +1,9 @@
 import { h, icon, iconButton, navigate, goBack, confirmDialog, toast, uid } from '../ui.js';
 import {
-  getRecipe, saveRecipe, takeDraft, setImage, allTags, getImage, requestPersistence,
+  getRecipe, saveRecipe, takeDraft, setImage, knownTags, getImage, requestPersistence,
 } from '../store.js';
 import { makeImageSet } from '../importer.js';
-import { capitalize, searchKey } from '../text.js';
+import { capitalize, searchKey, SERVING_UNITS, normalizeServingsUnit } from '../text.js';
 import { notFound } from './recipe.js';
 
 function linesOf(text) {
@@ -109,7 +109,21 @@ export async function editView({ params: [id], query }) {
   const title = input(r.title, { placeholder: 'Ex. : Lasagnes de mamie', required: true, enterkeyhint: 'next' });
   const description = area(r.description, { rows: 2, placeholder: 'Une phrase pour la décrire (facultatif)' });
   const servings = input(r.servings, { inputmode: 'numeric', placeholder: '4' });
-  const servingsUnit = input(r.servingsUnit, { placeholder: 'personnes' });
+  // Unité des portions : liste déroulante (personnes par défaut), « Autre… » pour une unité libre (crêpes, cookies…).
+  const OTHER = '__autre';
+  const currentUnit = normalizeServingsUnit(r.servingsUnit) || 'personnes';
+  const isOther = !SERVING_UNITS.includes(currentUnit);
+  const unitSelect = h('select', { class: 'input' },
+    ...SERVING_UNITS.map((u) => h('option', { value: u }, capitalize(u))),
+    h('option', { value: OTHER }, 'Autre…'));
+  unitSelect.value = isOther ? OTHER : currentUnit;
+  const unitOther = input(isOther ? currentUnit : '', { placeholder: 'Ex. : crêpes, cookies, bocaux…', autocapitalize: 'none' });
+  const unitOtherField = field('Autre unité', unitOther);
+  unitOtherField.hidden = !isOther;
+  unitSelect.addEventListener('change', () => {
+    unitOtherField.hidden = unitSelect.value !== OTHER;
+    if (!unitOtherField.hidden) unitOther.focus();
+  });
   const prep = input(r.prepTime, { inputmode: 'numeric', placeholder: 'min' });
   const cook = input(r.cookTime, { inputmode: 'numeric', placeholder: 'min' });
   const rest = input(r.restTime, { inputmode: 'numeric', placeholder: 'min' });
@@ -146,7 +160,7 @@ export async function editView({ params: [id], query }) {
   };
   const renderSuggestions = () => {
     const q = searchKey(tagInput.value);
-    const pool = [...new Set([...allTags(), 'Entrée', 'Plat', 'Dessert', 'Apéritif', 'Soupe', 'Végétarien', 'Rapide', 'Facile', 'Batch cooking'])];
+    const pool = knownTags().sort((a, b) => b.count - a.count).map((t) => t.name);
     suggestions.replaceChildren(...pool
       .filter((t) => !tags.some((x) => searchKey(x) === searchKey(t)) && (!q || searchKey(t).includes(q)))
       .slice(0, 12)
@@ -183,7 +197,8 @@ export async function editView({ params: [id], query }) {
   body.append(
     field('Titre', title),
     field('Description', description),
-    h('div', { class: 'row' }, field('Portions', servings), field('Unité', servingsUnit)),
+    h('div', { class: 'row' }, field('Portions', servings), field('Unité', unitSelect)),
+    unitOtherField,
     h('div', { class: 'row three' }, field('Préparation (min)', prep), field('Cuisson (min)', cook), field('Repos (min)', rest)),
     field('Ingrédients', ingredients, 'Un ingrédient par ligne. « # Pour la pâte » crée un sous-titre. « // » ajoute un commentaire : « 1 rôti de porc // environ 1,2 kg ». Une ligne qui commence par « // » est une remarque.'),
     field('Étapes', steps, 'Une étape par ligne. Les durées (« 10 min ») deviendront des minuteurs.'),
@@ -207,7 +222,7 @@ export async function editView({ params: [id], query }) {
       title: t,
       description: description.value.trim(),
       servings: numberOrNull(servings.value) ? Math.round(numberOrNull(servings.value)) : null,
-      servingsUnit: servingsUnit.value.trim(),
+      servingsUnit: unitSelect.value === OTHER ? normalizeServingsUnit(unitOther.value) : unitSelect.value,
       prepTime: numberOrNull(prep.value),
       cookTime: numberOrNull(cook.value),
       restTime: numberOrNull(rest.value),

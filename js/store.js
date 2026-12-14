@@ -1,7 +1,7 @@
 // Données de l'appli : recettes (en mémoire + IndexedDB), réglages, courses, planning, sauvegardes.
 import { db, STORES } from './db.js';
 import { uid } from './ui.js';
-import { capitalize } from './text.js';
+import { capitalize, searchKey } from './text.js';
 import {
   parseIngredient, ingredientKey, mergeQuantities, aisleFor, isSection, isNote, AISLES, UNITS,
 } from './ingredients.js';
@@ -18,7 +18,10 @@ export const DEFAULT_PROXIES = [
 
 const DEFAULT_SETTINGS = {
   theme: 'auto',
-  staples: 'eau, sel, poivre',
+  // Ajouts perso à la liste par défaut des produits toujours en stock (js/pantry.js).
+  staples: '',
+  // Mots-clés proposés, même s'ils ne sont encore utilisés par aucune recette (modifiable dans Réglages → Mots-clés).
+  tagList: ['Entrée', 'Plat', 'Dessert', 'Apéritif', 'Soupe', 'Végétarien', 'Rapide', 'Facile', 'Batch cooking'],
   proxies: DEFAULT_PROXIES,
   aisleMap: {},
   // Magasins où faire certaines courses (liste modifiable dans les Réglages).
@@ -34,6 +37,8 @@ let recipes = new Map();
 export async function loadAll() {
   const [saved, list] = await Promise.all([db.get('kv', 'settings'), db.all('recipes')]);
   settings = { ...DEFAULT_SETTINGS, ...(saved || {}) };
+  // L'ancienne valeur par défaut est désormais comprise dans la liste par défaut.
+  if (/^\s*eau\s*,\s*sel\s*,\s*poivre\s*$/i.test(settings.staples || '')) settings.staples = '';
   recipes = new Map(list.map((r) => [r.id, normalizeRecipe(r)]));
 }
 
@@ -111,6 +116,67 @@ export function allTags() {
     for (const t of r.tags) counts.set(t, (counts.get(t) || 0) + 1);
   }
   return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map(([t]) => t);
+}
+
+/** Tous les mots-clés : ceux de la liste + ceux utilisés dans les recettes, avec leur nombre d'utilisations. */
+export function knownTags() {
+  const byKey = new Map();
+  for (const t of settings.tagList || []) byKey.set(searchKey(t), { name: t, count: 0 });
+  for (const r of recipes.values()) {
+    for (const t of r.tags) {
+      const k = searchKey(t);
+      if (!byKey.has(k)) byKey.set(k, { name: t, count: 0 });
+      byKey.get(k).count += 1;
+    }
+  }
+  return [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base' }));
+}
+
+export async function addTagToList(name) {
+  const t = capitalize(name.trim());
+  if (!t) return null;
+  if (!(settings.tagList || []).some((x) => searchKey(x) === searchKey(t))) {
+    await saveSettings({ tagList: [...(settings.tagList || []), t] });
+  }
+  return t;
+}
+
+/**
+ * Renomme un mot-clé partout (liste + recettes). Si le nouveau nom existe déjà, les deux sont fusionnés.
+ * Retourne le nombre de recettes modifiées.
+ */
+export async function renameTag(oldName, newName) {
+  const from = searchKey(oldName);
+  const to = capitalize(newName.trim());
+  if (!to) return 0;
+  const existing = knownTags().find((t) => searchKey(t.name) === searchKey(to) && searchKey(t.name) !== from);
+  const finalName = existing ? existing.name : to;
+  const list = (settings.tagList || []).filter((t) => searchKey(t) !== from && searchKey(t) !== searchKey(finalName));
+  await saveSettings({ tagList: [...list, finalName] });
+  let n = 0;
+  for (const r of [...recipes.values()]) {
+    if (!r.tags.some((t) => searchKey(t) === from)) continue;
+    const tags = [];
+    for (const t of r.tags.map((x) => (searchKey(x) === from ? finalName : x))) {
+      if (!tags.some((x) => searchKey(x) === searchKey(t))) tags.push(t);
+    }
+    await saveRecipe({ ...r, tags });
+    n += 1;
+  }
+  return n;
+}
+
+/** Supprime un mot-clé de la liste et de toutes les recettes. Retourne le nombre de recettes modifiées. */
+export async function deleteTag(name) {
+  const k = searchKey(name);
+  await saveSettings({ tagList: (settings.tagList || []).filter((t) => searchKey(t) !== k) });
+  let n = 0;
+  for (const r of [...recipes.values()]) {
+    if (!r.tags.some((t) => searchKey(t) === k)) continue;
+    await saveRecipe({ ...r, tags: r.tags.filter((t) => searchKey(t) !== k) });
+    n += 1;
+  }
+  return n;
 }
 
 export async function saveRecipe(r) {

@@ -5,7 +5,7 @@ import {
 import {
   SLOTS, isoDate, dateFromIso, dayLabel, openAddToShoppingSheet, scaledIngredients,
 } from '../sheets.js';
-import { searchKey } from '../text.js';
+import { searchKey, formatServings } from '../text.js';
 
 let weekStart = mondayOf(new Date());
 
@@ -68,7 +68,7 @@ export async function planView({ query }) {
       h(r ? 'a' : 'div', { class: 'entry-txt', href: r ? `#/recipe/${r.id}` : null },
         h('small', { class: 'slot' }, slot),
         h('div', {}, r ? r.title : e.text || 'Recette supprimée'),
-        r && e.servings ? h('small', { class: 'muted' }, `${e.servings} ${r.servingsUnit || 'portions'}`) : null),
+        r && e.servings ? h('small', { class: 'muted' }, formatServings(e.servings, r.servingsUnit)) : null),
       iconButton('x', 'Retirer', async () => {
         await deletePlanEntry(e.id);
         render();

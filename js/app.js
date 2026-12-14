@@ -12,6 +12,7 @@ import { cookView } from './views/cook.js';
 import { shoppingView } from './views/shopping.js';
 import { planView } from './views/planner.js';
 import { settingsView } from './views/settings.js';
+import { tagsView } from './views/tags.js';
 
 const ROUTES = [
   { re: /^\/?$/, view: homeView, tab: 'home', keepScroll: true },
@@ -22,6 +23,7 @@ const ROUTES = [
   { re: /^\/plan$/, view: planView, tab: 'plan', keepScroll: true },
   { re: /^\/shopping$/, view: shoppingView, tab: 'shopping', keepScroll: true },
   { re: /^\/settings$/, view: settingsView, tab: 'settings' },
+  { re: /^\/tags$/, view: tagsView, tab: 'settings' },
 ];
 
 const TABS = [

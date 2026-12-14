@@ -3,8 +3,10 @@ import { h, icon, openSheet, openMenu, toast, navigate, plural } from './ui.js';
 import { importFromUrl } from './importer.js';
 import { recipeFromText, extractUrl } from './recipe-parse.js';
 import {
-  scaleLine, isSection, isStaple, parseStaples, sectionTitle, parseIngredient, isNote,
+  scaleLine, isSection, isStaple, sectionTitle, parseIngredient, isNote,
 } from './ingredients.js';
+import { stapleList } from './pantry.js';
+import { formatServings } from './text.js';
 import { setDraft, addToShopping, getSettings, savePlanEntry } from './store.js';
 
 /** Menu du bouton « + » */
@@ -102,7 +104,7 @@ export function openImportSheet({ mode = 'url', url = '', autostart = false } = 
  * groups : [{ title, lines: [texte déjà mis à l'échelle] }]
  */
 export function openAddToShoppingSheet(groups, { title = 'Ajouter aux courses' } = {}) {
-  const staples = parseStaples(getSettings().staples);
+  const staples = stapleList(getSettings().staples);
   const rows = [];
   const content = h('div', { class: 'pick-list' });
   for (const g of groups) {
@@ -143,7 +145,7 @@ export function openAddToShoppingSheet(groups, { title = 'Ajouter aux courses' }
 
   const sheet = openSheet({
     title,
-    content: h('div', {}, h('p', { class: 'hint' }, 'Les produits de votre placard (Réglages → Mon placard) sont décochés.'), h('div', { class: 'row-end' }, toggle), content),
+    content: h('div', {}, h('p', { class: 'hint' }, 'Les produits qu’on a généralement chez soi (sel, huile, épices, farine…) sont décochés.'), h('div', { class: 'row-end' }, toggle), content),
     actions: [
       h('button', {
         class: 'btn primary block', type: 'button',
@@ -212,7 +214,7 @@ export function openPlanSheet(recipe, { servings } = {}) {
       return h('button', { type: 'button', class: `chip${iso === date ? ' active' : ''}`, onclick: () => { date = iso; render(); } }, dayLabel(d, true));
     }));
     slots.replaceChildren(...SLOTS.map((s) => h('button', { type: 'button', class: s.id === slot ? 'active' : '', onclick: () => { slot = s.id; render(); } }, s.label)));
-    portionsEl.textContent = `${portions} ${recipe.servingsUnit || 'portions'}`;
+    portionsEl.textContent = formatServings(portions, recipe.servingsUnit);
   };
   render();
 
