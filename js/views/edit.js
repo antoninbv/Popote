@@ -97,9 +97,31 @@ export async function editView({ params: [id], query }) {
   const area = (value, attrs = {}) => {
     const t = h('textarea', { class: 'input', ...attrs });
     t.value = value ?? '';
+    // Le champ grandit avec son contenu, sans plafond : un champ qui défile à l'intérieur de la page
+    // fait perdre de vue la ligne en cours de saisie.
+    const rows = attrs.rows || 2;
+    t.style.minHeight = `calc(${rows} * 1.55em + 26px)`;
+    // En écrivant à la fin du texte, garder un peu de marge sous la ligne en cours (au-dessus du clavier),
+    // au lieu de la laisser collée au bord de l'écran.
+    t.addEventListener('input', () => requestAnimationFrame(() => {
+      if (document.activeElement !== t || t.selectionEnd < t.value.length) return;
+      const vv = window.visualViewport;
+      const visibleBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+      const overflow = t.getBoundingClientRect().bottom - visibleBottom + 24;
+      if (overflow > 0) window.scrollBy(0, overflow);
+    }));
+    if (CSS.supports?.('field-sizing', 'content')) {
+      // Navigateurs récents (Chrome Android 123+) : le navigateur s'en charge, aucun saut d'écran.
+      t.style.fieldSizing = 'content';
+      return t;
+    }
     const grow = () => {
+      // Réduire le champ pour le mesurer raccourcit la page un instant : le navigateur remonterait
+      // alors l'écran. On mémorise la position de défilement et on la remet aussitôt.
+      const y = window.scrollY;
       t.style.height = 'auto';
-      t.style.height = `${Math.min(t.scrollHeight + 2, 900)}px`;
+      t.style.height = `${t.scrollHeight + 2}px`;
+      if (window.scrollY !== y) window.scrollTo(0, y);
     };
     t.addEventListener('input', grow);
     requestAnimationFrame(grow);
