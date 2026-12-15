@@ -6,7 +6,7 @@ import {
 } from '../store.js';
 import { formatMinutes, formatServings } from '../text.js';
 import {
-  parseIngredient, scaledParts, isSection, sectionTitle, isNote, noteText,
+  parseIngredient, scaledParts, isSection, sectionTitle, isNote, noteText, splitComment,
 } from '../ingredients.js';
 import { findTimers } from '../recipe-parse.js';
 import { startTimer } from '../timers.js';
@@ -44,6 +44,22 @@ export function stepWithTimers(text, label) {
   return frag;
 }
 
+/** Contenu d'une étape : texte (durées → minuteurs) et commentaire « // » en petit dessous. */
+export function stepContent(line, label) {
+  const { text, comment } = splitComment(line);
+  const frag = document.createDocumentFragment();
+  frag.append(stepWithTimers(text, label));
+  if (comment) frag.append(h('small', { class: 'step-comment' }, stepWithTimers(comment, label)));
+  return frag;
+}
+
+/** Étape en texte simple (partage, copie) : commentaire entre parenthèses, remarque à part. */
+function stepAsText(line, n) {
+  if (isNote(line)) return `   (${noteText(line)})`;
+  const { text, comment } = splitComment(line);
+  return `${n}. ${text}${comment ? ` (${comment})` : ''}`;
+}
+
 /** Contenu d'une ligne d'ingrédient : quantité en gras, texte, commentaire en petit dessous. */
 export function ingredientContent(line, factor = 1) {
   const p = parseIngredient(line);
@@ -78,7 +94,10 @@ export function recipeAsText(r, servings) {
   for (const l of scaledIngredients(r, servings)) lines.push(ingredientAsText(l));
   lines.push('', 'PRÉPARATION');
   let n = 0;
-  for (const s of r.steps) lines.push(isSection(s) ? `\n${sectionTitle(s)}` : `${(n += 1)}. ${s}`);
+  for (const s of r.steps) {
+    if (isSection(s)) lines.push(`\n${sectionTitle(s)}`);
+    else lines.push(stepAsText(s, isNote(s) ? n : (n += 1)));
+  }
   if (r.notes) lines.push('', 'NOTES', r.notes);
   if (r.source) lines.push('', r.source);
   return lines.join('\n');
@@ -193,8 +212,10 @@ export async function recipeView({ params: [id] }) {
     let n = 0;
     const ol = h('ol', { class: 'steps' }, r.steps.map((s) => {
       if (isSection(s)) return h('li', { class: 'sec' }, sectionTitle(s));
+      // « // … » en début de ligne : remarque sans numéro, rattachée à l'étape précédente.
+      if (isNote(s)) return h('li', { class: 'note' }, stepWithTimers(noteText(s), `${r.title} · étape ${n || 1}`));
       n += 1;
-      return h('li', {}, stepWithTimers(s, `${r.title} · étape ${n}`));
+      return h('li', {}, stepContent(s, `${r.title} · étape ${n}`));
     }));
     body.append(h('section', { class: 'section' }, h('h2', {}, 'Préparation'), ol));
   }

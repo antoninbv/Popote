@@ -87,6 +87,9 @@ test('durées et minuteurs', () => {
   assert.equal(parseDuration(''), null);
   assert.equal(formatMinutes(90), '1 h 30');
   assert.equal(formatMinutes(45), '45 min');
+  assert.equal(formatMinutes(720), '12 h');
+  assert.equal(formatMinutes(1440), '1 j');
+  assert.equal(formatMinutes(2160), '1 j 12 h');
   const t = findTimers('Cuire 20 à 25 minutes puis laisser reposer 1 h 30. Enfourner 10 min.');
   assert.deepEqual(t.map((x) => x.seconds), [1200, 5400, 600]);
   assert.equal(findTimers('Préchauffer le four à 180 °C').length, 0);

@@ -15,6 +15,28 @@ function numberOrNull(v) {
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
+// Durée : un nombre + une unité (min, h, jours), pour ne pas convertir « une nuit » en minutes de tête.
+const DURATION_UNITS = [['min', 1], ['h', 60], ['j', 1440]];
+
+function durationField(minutes) {
+  let unit = 'min';
+  if (minutes && minutes % 1440 === 0) unit = 'j';
+  else if (minutes && minutes % 60 === 0) unit = 'h';
+  const factor = (u) => DURATION_UNITS.find(([k]) => k === u)[1];
+  const num = h('input', { class: 'input', type: 'text', inputmode: 'decimal', placeholder: '–', 'aria-label': 'Durée' });
+  num.value = minutes ? String(minutes / factor(unit)).replace('.', ',') : '';
+  const sel = h('select', { class: 'input', 'aria-label': 'Unité de durée' },
+    ...DURATION_UNITS.map(([u]) => h('option', { value: u }, u)));
+  sel.value = unit;
+  return {
+    el: h('div', { class: 'duration' }, num, sel),
+    minutes: () => {
+      const n = numberOrNull(num.value);
+      return n ? Math.round(n * factor(sel.value)) : null;
+    },
+  };
+}
+
 export async function editView({ params: [id], query }) {
   const isNew = !id;
   let r;
@@ -146,9 +168,9 @@ export async function editView({ params: [id], query }) {
     unitOtherField.hidden = unitSelect.value !== OTHER;
     if (!unitOtherField.hidden) unitOther.focus();
   });
-  const prep = input(r.prepTime, { inputmode: 'numeric', placeholder: 'min' });
-  const cook = input(r.cookTime, { inputmode: 'numeric', placeholder: 'min' });
-  const rest = input(r.restTime, { inputmode: 'numeric', placeholder: 'min' });
+  const prep = durationField(r.prepTime);
+  const cook = durationField(r.cookTime);
+  const rest = durationField(r.restTime);
   const ingredients = area(r.ingredients.join('\n'), { rows: 8, placeholder: '200 g de farine\n3 œufs\n1 rôti de porc // environ 1,2 kg\n# Pour la sauce\n20 cl de crème' });
   const steps = area(r.steps.join('\n'), { rows: 8, placeholder: 'Préchauffer le four à 180 °C.\nMélanger la farine et les œufs.\nCuire 25 min.' });
   const notes = area(r.notes, { rows: 3, placeholder: 'Astuces, variantes, avec quoi la servir…' });
@@ -221,9 +243,9 @@ export async function editView({ params: [id], query }) {
     field('Description', description),
     h('div', { class: 'row' }, field('Portions', servings), field('Unité', unitSelect)),
     unitOtherField,
-    h('div', { class: 'row three' }, field('Préparation (min)', prep), field('Cuisson (min)', cook), field('Repos (min)', rest)),
+    h('div', { class: 'row three' }, field('Préparation', prep.el), field('Cuisson', cook.el), field('Repos', rest.el)),
     field('Ingrédients', ingredients, 'Un ingrédient par ligne. « # Pour la pâte » crée un sous-titre. « // » ajoute un commentaire : « 1 rôti de porc // environ 1,2 kg ». Une ligne qui commence par « // » est une remarque.'),
-    field('Étapes', steps, 'Une étape par ligne. Les durées (« 10 min ») deviendront des minuteurs.'),
+    field('Étapes', steps, 'Une étape par ligne. Les durées (« 10 min ») deviendront des minuteurs. « # » crée un sous-titre, « // » ajoute un commentaire : « Cuire 25 min // jusqu’à ce que ce soit doré ». Une ligne qui commence par « // » est une remarque.'),
     h('div', { class: 'field' }, h('span', {}, 'Mots-clés'), tagBox, suggestions),
     h('div', { class: 'field' }, h('span', {}, 'Ma note'), stars),
     field('Notes personnelles', notes),
@@ -245,9 +267,9 @@ export async function editView({ params: [id], query }) {
       description: description.value.trim(),
       servings: numberOrNull(servings.value) ? Math.round(numberOrNull(servings.value)) : null,
       servingsUnit: unitSelect.value === OTHER ? normalizeServingsUnit(unitOther.value) : unitSelect.value,
-      prepTime: numberOrNull(prep.value),
-      cookTime: numberOrNull(cook.value),
-      restTime: numberOrNull(rest.value),
+      prepTime: prep.minutes(),
+      cookTime: cook.minutes(),
+      restTime: rest.minutes(),
       ingredients: linesOf(ingredients.value),
       steps: linesOf(steps.value),
       tags,

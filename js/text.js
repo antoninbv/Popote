@@ -56,6 +56,12 @@ export function formatMinutes(min) {
   if (min == null || !Number.isFinite(+min) || +min <= 0) return '';
   const m = Math.round(+min);
   if (m < 60) return `${m} min`;
+  if (m >= 1440) {
+    // Au-delà d'un jour, les minutes n'ont plus d'intérêt : « 1 j 12 h ».
+    const d = Math.floor(m / 1440);
+    const hr = Math.round((m % 1440) / 60);
+    return hr ? `${d} j ${hr} h` : `${d} j`;
+  }
   const h = Math.floor(m / 60);
   const r = m % 60;
   return r ? `${h} h ${String(r).padStart(2, '0')}` : `${h} h`;

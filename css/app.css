@@ -344,6 +344,9 @@ body.no-tabbar .tabbar { display: none; }
 }
 .steps li.sec { counter-increment: none; padding-left: 0; }
 .steps li.sec::before { display: none; }
+.steps li.note { counter-increment: none; margin-top: -12px; padding-bottom: 16px; color: var(--muted); font-size: 14.5px; font-style: italic; }
+.steps li.note::before { display: none; }
+.step-comment { display: block; margin-top: 2px; color: var(--muted); font-size: 14.5px; font-style: italic; line-height: 1.5; }
 
 .timer-link {
   display: inline-flex; align-items: center; gap: 4px;
@@ -381,6 +384,20 @@ select.input {
 .row { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; }
 .row.three { grid-template-columns: repeat(3, 1fr); }
 .row .field { margin: 8px 0; }
+.row .field > span { white-space: nowrap; }
+/* Durée : nombre + unité dans une seule case */
+.duration {
+  display: flex; align-items: stretch;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  transition: border-color .15s, box-shadow .15s;
+}
+.duration:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.duration .input { border: 0; box-shadow: none; background-color: transparent; }
+.duration input.input { flex: 1; min-width: 0; padding-right: 2px; }
+.duration select.input {
+  width: auto; flex: none; padding: 12px 22px 12px 6px; color: var(--muted);
+  background-position: right 13px center, right 8px center;
+}
 .row-end { display: flex; justify-content: flex-end; margin: 4px 0; }
 .inline { display: flex; gap: 8px; }
 .inline .input { flex: 1; }
@@ -573,6 +590,7 @@ select.input {
 .stage { flex: 1; overflow-y: auto; display: flex; flex-direction: column; justify-content: center; padding: 20px 2px; max-width: 760px; margin: 0 auto; width: 100%; }
 .step-num { color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .step-text { margin: 12px 0 0; font-size: clamp(21px, 5.6vw, 32px); line-height: 1.45; }
+.step-text .step-comment, .step-note { display: block; margin: 10px 0 0; color: var(--muted); font-size: clamp(16px, 4.4vw, 22px); font-style: italic; line-height: 1.45; }
 .done-screen { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .done-screen h2 { font: 700 30px var(--serif); margin: 6px 0 0; }
 .done-screen p { color: var(--muted); max-width: 340px; }

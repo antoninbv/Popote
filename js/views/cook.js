@@ -1,10 +1,10 @@
 // Mode cuisine : une étape à la fois, en grand, écran maintenu allumé.
 import { h, icon, iconButton, goBack, openSheet, toast, haptic } from '../ui.js';
 import { getRecipe, markCooked } from '../store.js';
-import { isSection, sectionTitle } from '../ingredients.js';
+import { isSection, sectionTitle, isNote, noteText } from '../ingredients.js';
 import { scaledIngredients } from '../sheets.js';
 import { formatServings } from '../text.js';
-import { notFound, stepWithTimers, ingredientItem } from './recipe.js';
+import { notFound, stepWithTimers, stepContent, ingredientItem } from './recipe.js';
 
 export async function cookView({ params: [id], query }) {
   const r = getRecipe(id);
@@ -12,11 +12,19 @@ export async function cookView({ params: [id], query }) {
   const servings = Number(query.get('s')) || r.servings;
 
   // Les sous-titres (« # La pâte ») sont rattachés aux étapes qui suivent.
+  // Les remarques (« // … ») s'affichent sous l'étape précédente (ou la première, si elles sont en tête).
   const steps = [];
   let section = '';
+  let pendingNotes = [];
   for (const s of r.steps) {
     if (isSection(s)) section = sectionTitle(s);
-    else steps.push({ text: s, section });
+    else if (isNote(s)) {
+      if (steps.length) steps[steps.length - 1].notes.push(noteText(s));
+      else pendingNotes.push(noteText(s));
+    } else {
+      steps.push({ text: s, section, notes: pendingNotes });
+      pendingNotes = [];
+    }
   }
   let index = 0;
   const finished = () => index >= steps.length;
@@ -64,7 +72,8 @@ export async function cookView({ params: [id], query }) {
     const s = steps[index];
     stage.replaceChildren(
       h('div', { class: 'step-num' }, `Étape ${index + 1} sur ${steps.length}${s.section ? ` · ${s.section}` : ''}`),
-      h('p', { class: 'step-text' }, stepWithTimers(s.text, `Étape ${index + 1}`)),
+      h('p', { class: 'step-text' }, stepContent(s.text, `Étape ${index + 1}`)),
+      ...s.notes.map((note) => h('p', { class: 'step-note' }, stepWithTimers(note, `Étape ${index + 1}`))),
     );
     stage.scrollTop = 0;
     next.replaceChildren(index === steps.length - 1 ? 'Terminé' : 'Suivant', icon('next'));
