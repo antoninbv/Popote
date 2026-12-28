@@ -2,6 +2,7 @@
 import { db, STORES } from './db.js';
 import { uid } from './ui.js';
 import { capitalize, searchKey } from './text.js';
+import { allProducts, findProduct } from './pantry.js';
 import {
   parseIngredient, ingredientKey, mergeQuantities, aisleFor, isSection, isNote, AISLES, UNITS,
 } from './ingredients.js';
@@ -27,6 +28,8 @@ const DEFAULT_SETTINGS = {
   // Magasins où faire certaines courses (liste modifiable dans les Réglages).
   stores: ['Marché', 'Grand Frais', 'Intermarché'],
   storeMap: {},
+  // Produits ajoutés par l'utilisateur au catalogue (js/pantry.js), proposés dans la liste de courses.
+  products: [],
   lastBackup: null,
   defaultServings: 4,
 };
@@ -240,6 +243,7 @@ export function guessAisle(name) {
 export async function addToShopping(lines) {
   const items = await listShopping();
   const changed = new Set();
+  const touched = new Set();
   let added = 0;
   let merged = 0;
   for (const { text, source } of lines) {
@@ -262,6 +266,7 @@ export async function addToShopping(lines) {
           existing.note = existing.note ? `${existing.note} · ${p.comment}` : p.comment;
         }
         changed.add(existing);
+        touched.add(existing);
         merged += 1;
         continue;
       }
@@ -281,10 +286,11 @@ export async function addToShopping(lines) {
     };
     items.push(item);
     changed.add(item);
+    touched.add(item);
     added += 1;
   }
   await db.putMany('shopping', [...changed]);
-  return { added, merged };
+  return { added, merged, items: [...touched] };
 }
 
 export async function updateShoppingItem(item) {
@@ -307,6 +313,49 @@ export async function rememberStore(name, store) {
   if (store) map[k] = store;
   else delete map[k];
   await saveSettings({ storeMap: map });
+}
+
+/** Produits proposés à la saisie : ceux de l'utilisateur d'abord, puis le catalogue. */
+export function knownProducts() {
+  const custom = settings.products || [];
+  return [...custom, ...allProducts().filter((p) => !custom.some((c) => searchKey(c) === searchKey(p)))];
+}
+
+/** Ajoute un produit à la liste générale s'il n'y est pas déjà. Retourne vrai s'il est nouveau. */
+export async function rememberProduct(name) {
+  const n = capitalize(name.trim());
+  if (!ingredientKey(n) || findProduct(n, knownProducts())) return false;
+  await saveSettings({ products: [n, ...(settings.products || [])] });
+  return true;
+}
+
+/** Retire un produit de la liste générale, avec le magasin et le rayon retenus. */
+export async function forgetProduct(name) {
+  const k = ingredientKey(name);
+  const storeMap = { ...(settings.storeMap || {}) };
+  const aisleMap = { ...(settings.aisleMap || {}) };
+  delete storeMap[k];
+  delete aisleMap[k];
+  await saveSettings({ products: (settings.products || []).filter((p) => p !== name), storeMap, aisleMap });
+}
+
+export async function addStore(name) {
+  const n = capitalize(name.trim());
+  if (!n) return null;
+  const same = (settings.stores || []).find((s) => searchKey(s) === searchKey(n));
+  if (same) return same;
+  await saveSettings({ stores: [...(settings.stores || []), n] });
+  return n;
+}
+
+/** Fusion d'une sauvegarde : reprend les produits et magasins appris ailleurs, sans écraser les choix de cet appareil. */
+async function mergeLearned(from) {
+  const storeMap = { ...(from.storeMap || {}), ...(settings.storeMap || {}) };
+  const used = new Set(Object.values(storeMap));
+  const stores = [...(settings.stores || [])];
+  for (const s of from.stores || []) if (used.has(s) && !stores.includes(s)) stores.push(s);
+  await saveSettings({ storeMap, stores, aisleMap: { ...(from.aisleMap || {}), ...(settings.aisleMap || {}) } });
+  for (const p of [...(from.products || [])].reverse()) await rememberProduct(p);
 }
 
 export async function rememberAisle(name, aisle) {
@@ -367,6 +416,7 @@ export async function importData(data, mode = 'merge') {
     await db.putMany('shopping', (data.shopping || []).filter((i) => i && i.id));
     await db.putMany('plan', (data.plan || []).filter((i) => i && i.id));
     if (mode === 'replace' && data.settings) await saveSettings({ ...data.settings });
+    else if (data.settings) await mergeLearned(data.settings);
     await loadAll();
     return { recipes: keep.length };
   }

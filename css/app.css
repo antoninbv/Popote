@@ -675,3 +675,15 @@ body.cooking .toasts { bottom: auto; top: calc(var(--safe-top) + 70px); }
   .ing-list li { padding: 4px 0; }
   .steps li { break-inside: avoid; }
 }
+
+/* Courses : propositions et choix du magasin sous la saisie */
+.add-panel { margin: 8px 16px 4px; padding: 10px 14px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.add-panel[hidden] { display: none; }
+.suggestion { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; }
+.suggestion .icon { color: var(--accent); }
+.suggestion small { margin-left: auto; color: var(--muted); }
+.panel-label { margin-top: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.product-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.product-row > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.product-row select { width: 45%; }

@@ -1,7 +1,7 @@
 // Produits courants : suggestions de saisie dans la liste de courses, et liste des produits
 // qu'on a généralement chez soi (décochés d'office quand on ajoute une recette aux courses).
 import { searchKey } from './text.js';
-import { parseStaples } from './ingredients.js';
+import { parseStaples, ingredientKey } from './ingredients.js';
 
 /**
  * Produits de placard qu'on a presque toujours chez soi. Un mot couvre ses variantes :
@@ -87,7 +87,10 @@ export const PANTRY_CATALOG = [
   ]],
   ['Maison', [
     'Papier cuisson', 'Papier aluminium', 'Film alimentaire', 'Sacs congélation', 'Essuie-tout', 'Liquide vaisselle',
-    'Éponges', 'Tablettes lave-vaisselle', 'Sacs poubelle', 'Papier toilette',
+    'Éponges', 'Tablettes lave-vaisselle', 'Sacs poubelle', 'Papier toilette', 'Lessive',
+  ]],
+  ['Hygiène', [
+    'Déodorant', 'Gel douche', 'Shampoing', 'Savon', 'Dentifrice', 'Brosse à dents', 'Mouchoirs', 'Coton',
   ]],
 ];
 
@@ -102,4 +105,82 @@ export function allProducts(custom = []) {
     out.push(p);
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Recherche d'un produit déjà connu, tolérante aux accents, aux pluriels et aux fautes de frappe
+
+const words = (s) => searchKey(s).replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Nombre de fautes acceptées selon la longueur du mot. */
+const tolerance = (n) => (n >= 8 ? 2 : n >= 5 ? 1 : 0);
+
+/** Nombre de lettres à ajouter, retirer, remplacer ou intervertir pour passer de a à b. */
+export function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j += 1) d[0][j] = j;
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+  }
+  return d[a.length][b.length];
+}
+
+/** Plus le score est petit, plus le produit correspond. null : aucun rapport. */
+function matchScore(q, product) {
+  const p = words(product);
+  if (p === q) return 0;
+  if (ingredientKey(product) === ingredientKey(q)) return 1;
+  if (p.startsWith(q)) return 2;
+  const pw = p.split(' ');
+  const qw = q.split(' ');
+  if (qw.every((w) => pw.some((x) => x.startsWith(w)))) return 3;
+  if (q.length >= 3 && p.includes(q)) return 4;
+  // Fautes de frappe : chaque mot tapé doit ressembler à un mot du produit, ou à son début (saisie en cours).
+  let faults = 0;
+  for (const w of qw) {
+    const max = tolerance(w.length);
+    const best = Math.min(...pw.map((x) => {
+      if (x.startsWith(w)) return 0;
+      if (!max) return Infinity;
+      return Math.min(editDistance(w, x), editDistance(w, x.slice(0, w.length)));
+    }));
+    if (best > max) return null;
+    faults += best;
+  }
+  return 5 + faults;
+}
+
+/** Produits connus correspondant au texte tapé, du plus proche au plus lointain. À égalité, l'ordre reçu est gardé. */
+export function searchProducts(query, products, limit = 6) {
+  const q = words(query);
+  if (!q) return [];
+  return products
+    .map((name) => ({ name, score: matchScore(q, name) }))
+    .filter((m) => m.score != null)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, limit)
+    .map((m) => m.name);
+}
+
+/** Même produit déjà connu (aux accents et au pluriel près), sinon null. */
+export function findProduct(name, products) {
+  const w = words(name);
+  const k = ingredientKey(name);
+  return products.find((p) => words(p) === w) || products.find((p) => ingredientKey(p) === k) || null;
+}
+
+/** Produit connu dont le nom entier ne diffère que d'une faute de frappe (« deoderant » → « Déodorant »), sinon null. */
+export function similarProduct(name, products) {
+  const w = words(name);
+  if (!w || findProduct(name, products)) return null;
+  let best = null;
+  let min = tolerance(w.length) + 1;
+  for (const p of products) {
+    const d = editDistance(w, words(p));
+    if (d < min) [best, min] = [p, d];
+  }
+  return best;
 }

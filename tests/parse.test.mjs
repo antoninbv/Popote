@@ -5,7 +5,9 @@ import {
   parseIngredient, scaleLine, formatQty, ingredientKey, mergeQuantities, aisleFor, isStaple, formatAmount,
   splitComment, isNote,
 } from '../js/ingredients.js';
-import { allProducts, stapleList, DEFAULT_STAPLES } from '../js/pantry.js';
+import {
+  allProducts, stapleList, DEFAULT_STAPLES, searchProducts, findProduct, similarProduct,
+} from '../js/pantry.js';
 import {
   parseDuration, findTimers, findSchemaRecipe, recipeFromSchema, recipeFromText, extractUrl,
 } from '../js/recipe-parse.js';
@@ -204,4 +206,23 @@ test('unités de portions', () => {
   assert.equal(formatServings(4, ''), '4 personnes');
   assert.equal(formatServings(1, 'parts'), '1 part');
   assert.equal(formatServings(12, 'crêpes'), '12 crêpes');
+});
+
+test('recherche de produits connus', () => {
+  const list = ['Déodorant', 'Gel douche', 'Pommes', 'Pommes de terre', 'Lait', 'Lait de coco', 'Œufs', 'Poivre'];
+  assert.equal(searchProducts('deo', list)[0], 'Déodorant');
+  assert.equal(searchProducts('deoderant', list)[0], 'Déodorant');
+  assert.equal(searchProducts('dédorant', list)[0], 'Déodorant');
+  assert.equal(searchProducts('douche', list)[0], 'Gel douche');
+  assert.equal(searchProducts('oeuf', list)[0], 'Œufs');
+  assert.deepEqual(searchProducts('pomme', list), ['Pommes', 'Pommes de terre']);
+  assert.deepEqual(searchProducts('lait', list), ['Lait', 'Lait de coco']);
+  assert.deepEqual(searchProducts('xyz', list), []);
+  assert.deepEqual(searchProducts('', list), []);
+  assert.equal(findProduct('deodorants', list), 'Déodorant');
+  assert.equal(findProduct('deoderant', list), null);
+  assert.equal(similarProduct('deoderant', list), 'Déodorant');
+  assert.equal(similarProduct('déodorant', list), null);
+  assert.equal(similarProduct('shampoing', list), null);
+  assert.equal(aisleFor('Déodorant'), 'Maison & hygiène');
 });

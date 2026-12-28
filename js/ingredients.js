@@ -299,7 +299,10 @@ const AISLE_WORDS = {
   Surgelés: `surgele, surgelee, glace, sorbet`,
   Boissons: `vin, vin blanc, vin rouge, biere, jus, jus de citron, jus d'orange, cidre, rhum, cognac, porto, champagne,
     eau gazeuse, limonade, calvados, kirsch, whisky`,
-  'Maison & hygiène': `papier aluminium, papier cuisson, film alimentaire, sac congelation, eponge, liquide vaisselle`,
+  'Maison & hygiène': `papier aluminium, papier cuisson, film alimentaire, sac congelation, eponge, liquide vaisselle,
+    essuie-tout, papier toilette, sac poubelle, tablette lave-vaisselle, lessive, adoucissant, javel, deodorant,
+    gel douche, shampoing, shampooing, savon, dentifrice, brosse a dents, mouchoir, coton, coton-tige, rasoir,
+    mousse a raser, creme hydratante, creme solaire, serviette hygienique, tampon, couche, pansement, pile, ampoule`,
 };
 
 const KEYWORDS = Object.entries(AISLE_WORDS)
