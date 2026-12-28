@@ -36,6 +36,30 @@ async function downloadBackup() {
   return true;
 }
 
+/** Adresse d'accueil de l'appli, sans l'écran en cours (#/…) ni paramètres. */
+const appUrl = () => new URL('./', location.href.split(/[?#]/)[0]).href;
+
+async function copyAppLink() {
+  try {
+    await navigator.clipboard.writeText(appUrl());
+    toast('Lien copié.');
+  } catch {
+    toast('Copie impossible : sélectionnez le lien affiché.');
+  }
+}
+
+async function shareApp() {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Popote', text: 'Popote, un carnet de recettes à installer sur son téléphone :', url: appUrl() });
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+    }
+  }
+  await copyAppLink();
+}
+
 export async function settingsView() {
   const s = getSettings();
   const el = h('div', { class: 'settings' });
@@ -161,6 +185,15 @@ export async function settingsView() {
         location.hash = '#/';
       },
     }, icon('trash'), 'Tout effacer'))));
+
+  // --- Partage de l'appli
+  el.append(group('Partager l’appli',
+    h('p', {}, 'Envoyez ce lien pour faire installer Popote à quelqu’un, ou ouvrez-le dans le navigateur d’un ordinateur :'),
+    h('a', { class: 'app-link', href: appUrl(), target: '_blank', rel: 'noopener' }, appUrl()),
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'btn primary', type: 'button', onclick: shareApp }, icon('share'), 'Partager le lien'),
+      h('button', { class: 'btn', type: 'button', onclick: copyAppLink }, icon('copy'), 'Copier')),
+    h('p', { class: 'hint' }, 'Chaque appareil a son propre carnet : vos recettes ne sont pas envoyées avec le lien. Pour les transférer, utilisez Sauvegarde → Exporter, puis Restaurer sur l’autre appareil.')));
 
   // --- À propos
   const version = h('span', {}, '…');

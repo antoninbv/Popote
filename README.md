@@ -92,7 +92,10 @@ simple rechargement de la page affiche vos modifications.
    ```
 3. Sur GitHub : **Settings → Pages → Build and deployment → Source : GitHub Actions**.
 4. L'onglet **Actions** montre la publication en cours. Au bout d'une minute environ, l'appli est en
-   ligne à l'adresse `https://<votre-compte>.github.io/popote/`.
+   ligne à l'adresse `https://<votre-compte>.github.io/<nom-du-dépôt>/`.
+
+> **Majuscules et minuscules comptent** : l'adresse reprend exactement le nom du dépôt. Ici le dépôt
+> s'appelle `Popote`, donc l'appli est à **<https://antoninbv.github.io/Popote/>** ; `/popote/` renvoie une erreur 404.
 
 ## Installer sur le téléphone
 
@@ -101,6 +104,16 @@ simple rechargement de la page affiche vos modifications.
 
 Ouvrez ensuite Popote depuis son icône, puis Réglages → **Protéger mes données** si le bouton est affiché :
 le navigateur évitera alors d'effacer les données quand le téléphone manque de place.
+
+Pour faire installer l'appli à quelqu'un : Réglages → **Partager l'appli** → *Partager le lien*.
+
+## Utiliser l'appli sur un ordinateur
+
+Ouvrir <https://antoninbv.github.io/Popote/> dans n'importe quel navigateur récent ; l'installation est facultative.
+Le carnet y est vide au départ, car chaque navigateur a ses propres données. Pour retrouver ses recettes :
+Réglages → **Exporter** sur le téléphone, puis Réglages → **Restaurer / importer** sur l'ordinateur.
+Les modifications faites ensuite d'un côté n'apparaissent pas de l'autre. Sur un poste partagé, terminer par
+Réglages → **Tout effacer**.
 
 ## Mettre à jour l'appli
 

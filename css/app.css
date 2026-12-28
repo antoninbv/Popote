@@ -573,6 +573,7 @@ select.input {
 .card-box { padding: 14px 16px; border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .card-box > p:first-child { margin-top: 0; }
 .card-box > * + * { margin-top: 10px; }
+.app-link { display: block; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; user-select: all; }
 .prose h3 { margin: 14px 0 4px; font-size: 16px; }
 .prose p { margin: 0 0 8px; }
 
